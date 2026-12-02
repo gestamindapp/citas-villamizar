@@ -118,6 +118,16 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    // Reintenta calendario y correos que fallaron (p. ej. si la cita entró antes de configurar Gmail o Calendar).
+    if (body.accion === 'reintentar') {
+      if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
+      const snap = await db.doc(`citas/${body.id}`).get();
+      if (!snap.exists || snap.data().estado !== 'confirmada') return res.status(409).json({ ok: false, error: 'Solo se reintenta en citas confirmadas.' });
+      const r = await alConfirmar(db, body.id, { conPago: !!snap.data().pago, req });
+      const despues = (await db.doc(`citas/${body.id}`).get()).data().avisos || {};
+      return res.status(200).json({ ok: true, avisos: r, errores: despues.errores || [] });
+    }
+
     if (body.accion === 'pago') {
       if (!body.id || typeof body.id !== 'string' || body.id.includes('/') || !['recibido', 'no-llego'].includes(body.revision)) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
       const ref = db.doc(`citas/${body.id}`);

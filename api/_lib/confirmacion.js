@@ -89,7 +89,8 @@ function descripcionEvento(info, conPago) {
 async function alConfirmar(db, id, { conPago, req } = {}) {
   const { c, pago, consultorio, info, ref, calId } = await leerTodo(db, id);
   const base = urlBase(req);
-  const res = { calendario: !!c.gcalEventId, correoDoctor: false, correoPaciente: false };
+  const prev = c.avisos || {}; // al reintentar, no se repite lo que ya salió bien
+  const res = { calendario: !!c.gcalEventId, correoDoctor: !!prev.correoDoctor, correoPaciente: !!prev.correoPaciente };
   const errores = [];
   const cambios = {};
 
@@ -105,7 +106,7 @@ async function alConfirmar(db, id, { conPago, req } = {}) {
     } catch (e) { errores.push('Calendario: ' + e.message); }
   }
 
-  if (conPago) {
+  if (conPago && !res.correoDoctor) {
     try {
       const enlace = (a) => `${base}/api/pago?id=${id}&a=${a}&f=${firma(id, a)}`;
       const manana = agenda.fechaLima(c.inicio.toMillis()) <= agenda.sumarDias(agenda.fechaLima(Date.now()), 1);
@@ -122,7 +123,7 @@ async function alConfirmar(db, id, { conPago, req } = {}) {
     } catch (e) { errores.push('Correo al consultorio: ' + e.message); }
   }
 
-  if (info.correo) {
+  if (info.correo && !res.correoPaciente) {
     try {
       await correo.enviar({
         para: info.correo, nombre: consultorio.nombre,
