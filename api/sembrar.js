@@ -10,8 +10,8 @@ const CENTRO = {
   zonaHoraria: 'America/Lima',
   moneda: 'PEN',
   pasoAgendaMin: 15,          // cada cuánto se ofrecen horarios (8:00, 8:15, 8:30…)
-  anticipacionMinHoras: 2,    // no se puede reservar con menos de 2 h
-  ventanaReservaDias: 60,     // se puede reservar hasta 60 días adelante
+  anticipacionMinHoras: 12,   // no se puede reservar con menos de 12 h
+  ventanaReservaDias: 30,     // se puede reservar hasta 30 días adelante
   margenEntreCitasMin: 0,     // en Acuity era 0
 };
 
@@ -20,7 +20,16 @@ const PROFESIONAL = {
   especialidad: 'Ginecología y Obstetricia · Medicina Fetal',
   color: '#0f5f57',
   activo: true,
-  horario: null,              // se define en el Módulo 1
+  // Horario semanal (hora de Lima). Lun–vie 8:00–13:00 y 15:00–19:00. Sáb y dom cerrado.
+  horario: {
+    lun: [{ inicio: '08:00', fin: '13:00' }, { inicio: '15:00', fin: '19:00' }],
+    mar: [{ inicio: '08:00', fin: '13:00' }, { inicio: '15:00', fin: '19:00' }],
+    mie: [{ inicio: '08:00', fin: '13:00' }, { inicio: '15:00', fin: '19:00' }],
+    jue: [{ inicio: '08:00', fin: '13:00' }, { inicio: '15:00', fin: '19:00' }],
+    vie: [{ inicio: '08:00', fin: '13:00' }, { inicio: '15:00', fin: '19:00' }],
+    sab: [],
+    dom: [],
+  },
   servicios: servicios.map((s) => s.id),
   googleCalendarId: null,     // se conecta en el Módulo 4
   orden: 1,
@@ -45,7 +54,7 @@ module.exports = async (req, res) => {
     lote.set(db.doc('profesionales/dr-villamizar'), { ...PROFESIONAL, actualizadoEn: ahora });
     for (const s of servicios) {
       const { id, ...datos } = s;
-      lote.set(db.doc(`servicios/${id}`), { ...datos, activo: true, profesionales: ['dr-villamizar'], indicaciones: '', actualizadoEn: ahora });
+      lote.set(db.doc(`servicios/${id}`), { ...datos, indicaciones: datos.indicaciones || [], cierreDiaAnterior: datos.cierreDiaAnterior || null, activo: true, profesionales: ['dr-villamizar'], actualizadoEn: ahora });
     }
     await lote.commit();
 

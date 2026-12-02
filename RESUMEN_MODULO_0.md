@@ -1,6 +1,13 @@
 # App de citas · Resumen del Módulo 0 (Base)
 
-**Estado:** código listo; falta que el doctor complete la puesta en marcha (README) y confirme la página de estado en verde.
+**Estado:** ✅ terminado el 1-dic-2026. Página de estado en verde en https://citas.danielvillamizar.com (23 servicios, 1 profesional).
+
+## Puesta en marcha (cómo quedó)
+
+- **Dirección:** `citas.danielvillamizar.com` (CNAME en GoDaddy → Vercel). También responde `citas-villamizar.vercel.app`. La web principal `danielvillamizar.com` sigue en GitHub Pages (repo `gestamindapp/webvillamizar`), sin cambios.
+- **Código:** repo `gestamindapp/citas-villamizar` (público; no contiene claves ni datos de pacientes). Cada commit en `main` publica solo en Vercel.
+- **Vercel:** proyecto `citas-villamizar`, plan Hobby, Node 24.x. Variable `FIREBASE_SERVICE_ACCOUNT` en Production. `SEED_TOKEN` se borra tras sembrar.
+- **Firebase:** proyecto `citas-villamizar`, Firestore en `southamerica-east1`. El servidor usa la cuenta de servicio **`app-citas@citas-villamizar.iam.gserviceaccount.com`** con rol **Usuario de Cloud Datastore** (la cuenta `firebase-adminsdk` original se borró tras exponerse su clave). Si un módulo futuro necesita otro servicio de Google (Storage, Auth), hay que agregarle ese rol.
 
 ## Forma de trabajo
 
@@ -11,7 +18,7 @@
 
 ## Decisiones tomadas
 
-- **Tecnología:** HTML + JavaScript sin compilación (como GestaMind). Funciones del servidor en `/api` sobre Vercel (Node 20). Firebase Firestore con `firebase-admin`.
+- **Tecnología:** HTML + JavaScript sin compilación (como GestaMind). Funciones del servidor en `/api` sobre Vercel (Node 24). Firebase Firestore con `firebase-admin`.
 - **Proyecto Firebase nuevo:** `citas-villamizar`, separado de GestaMind. Firestore en `southamerica-east1`.
 - **Seguridad:** el navegador no toca la base de datos. Las reglas niegan todo; el servidor entra con la cuenta de servicio (variable `FIREBASE_SERVICE_ACCOUNT`). En el Módulo 3 se abre acceso solo al personal con sesión.
 - **Varios profesionales:** desde el inicio. Cada servicio indica qué profesionales lo ofrecen.
