@@ -1,4 +1,8 @@
-// /api/panel — gestión de días bloqueados (feriados, vacaciones). Protegido con la clave ADMIN_CLAVE de Vercel.
+// /api/panel — citas, días bloqueados y datos del consultorio. Protegido con la clave ADMIN_CLAVE de Vercel.
+// GET  ?vista=citas                 → citas de hoy en adelante
+// GET  ?vista=consultorio           → datos del consultorio
+// POST {accion:'confirmar'|'cancelar', id}
+// POST {accion:'consultorio', datos}
 // GET  ?mes=AAAA-MM                 → feriados del mes (con su estado) + bloqueos vigentes
 // POST {accion:'bloquear', desde, hasta, motivo}
 // POST {accion:'feriado', fecha, cerrado:true|false}
@@ -8,6 +12,9 @@ const crypto = require('crypto');
 const { admin, getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
 const { feriadosDelMes, feriadosDelAnio } = require('./_lib/feriados');
+const { cargarOcupados } = require('./_lib/ocupacion');
+const { leerConsultorio, validarConsultorio } = require('./_lib/consultorio');
+const { edadEn } = require('./_lib/paciente');
 
 function claveValida(req) {
   const esperada = process.env.ADMIN_CLAVE || '';
@@ -38,6 +45,9 @@ module.exports = async (req, res) => {
   const bloqueos = db.collection('bloqueos');
 
   try {
+    if (req.method === 'GET' && req.query.vista === 'citas') return res.status(200).json({ ok: true, ...(await listarCitas(db)) });
+    if (req.method === 'GET' && req.query.vista === 'consultorio') return res.status(200).json({ ok: true, consultorio: await leerConsultorio(db) });
+
     if (req.method === 'GET') {
       const hoy = agenda.fechaLima(Date.now());
       const mes = /^\d{4}-\d{2}$/.test(req.query.mes || '') ? req.query.mes : hoy.slice(0, 7);
@@ -82,8 +92,82 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    if (body.accion === 'confirmar' || body.accion === 'cancelar') {
+      if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
+      const r = await cambiarCita(db, body.id, body.accion);
+      return res.status(r.error ? 409 : 200).json(r.error ? { ok: false, error: r.error } : { ok: true });
+    }
+
+    if (body.accion === 'consultorio') {
+      const { datos, error } = validarConsultorio(body.datos || {});
+      if (error) return res.status(400).json({ ok: false, error });
+      await db.doc('config/consultorio').set({ ...datos, actualizadoEn: ahora }, { merge: true });
+      return res.status(200).json({ ok: true });
+    }
+
     return res.status(400).json({ ok: false, error: 'Acción no reconocida.' });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
 };
+
+// Citas desde hoy en adelante (canceladas fuera), con el estado "vencida" calculado.
+async function listarCitas(db) {
+  const ahora = Date.now();
+  const hoy = agenda.fechaLima(ahora);
+  const snap = await db.collection('citas').where('inicio', '>=', ts(agenda.instante(hoy, 0))).orderBy('inicio').limit(300).get();
+  const citas = [];
+  snap.forEach((d) => {
+    const c = d.data();
+    if (c.estado === 'cancelada') return;
+    const vencida = c.estado === 'pendiente' && !agenda.ocupa(c, ahora);
+    const p = c.paciente || {};
+    citas.push({
+      id: d.id,
+      codigo: c.codigo || '',
+      inicio: c.inicio.toMillis(),
+      estado: vencida ? 'vencida' : c.estado,
+      venceEn: c.venceEn ? c.venceEn.toMillis() : null,
+      servicio: c.servicioNombre || c.servicioId,
+      conConsulta: !!c.conConsulta,
+      precio: c.precio,
+      nombre: `${p.nombres || ''} ${p.apellidos || ''}`.trim(),
+      documento: `${p.tipoDoc && p.tipoDoc !== 'DNI' ? p.tipoDoc : 'DNI'} ${p.dni || ''}`,
+      edad: p.fechaNacimiento ? edadEn(p.fechaNacimiento, hoy) : null,
+      celular: p.celular || '',
+      fum: p.fum || null,
+      eg: c.eg || null,
+      requiereFUM: !!c.requiereFUM,
+      pacienteNueva: c.pacienteNueva !== false,
+    });
+  });
+  return { ahora, citas };
+}
+
+// Confirmar o cancelar. Confirmar una cita vencida solo se permite si su hora sigue libre.
+async function cambiarCita(db, id, accion) {
+  const ref = db.doc(`citas/${id}`);
+  const ahora = Date.now();
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { error: 'La cita ya no existe.' };
+    const c = snap.data();
+    const marca = admin.firestore.FieldValue.serverTimestamp();
+    if (accion === 'cancelar') {
+      if (c.estado === 'cancelada') return {};
+      tx.update(ref, { estado: 'cancelada', canceladaEn: marca });
+      return {};
+    }
+    if (c.estado === 'confirmada') return {};
+    if (c.estado !== 'pendiente') return { error: 'Esta cita no está pendiente.' };
+    const fecha = agenda.fechaLima(c.inicio.toMillis());
+    const candado = db.doc(`turnos/${c.profesionalId}_${fecha}`);
+    await tx.get(candado);
+    const ocupados = await cargarOcupados(db, c.profesionalId, agenda.instante(fecha, 0), agenda.instante(agenda.sumarDias(fecha, 1), 0), ahora, { tx, excluirId: id });
+    const ini = c.inicio.toMillis(), fin = c.fin.toMillis();
+    if (ocupados.some((o) => ini < o.fin && fin > o.inicio)) return { error: 'Esa hora ya está ocupada por otra cita o un bloqueo. Reprográmala con la paciente.' };
+    tx.set(candado, { actualizadoEn: marca });
+    tx.update(ref, { estado: 'confirmada', confirmadaEn: marca });
+    return {};
+  });
+}

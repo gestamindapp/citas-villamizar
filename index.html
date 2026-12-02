@@ -3,57 +3,746 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Citas · Estado del sistema</title>
+<title>Reserva tu cita · Dr. Daniel Villamizar</title>
+<meta name="description" content="Reserva tu cita de ginecología, obstetricia y ecografía en línea.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef2ef;--card:#fff;--ink:#152220;--muted:#5b6c66;--line:#d6dfda;--ok:#0f5f57;--ok-bg:#e2efec;--bad:#963347;--bad-bg:#f7e4e8}
-@media (prefers-color-scheme:dark){:root{--bg:#141917;--card:#1d2422;--ink:#e7edea;--muted:#9dada8;--line:#32403b;--ok:#4ba79a;--ok-bg:#1f3330;--bad:#d97f92;--bad-bg:#3a2229}}
+:root{--ink:#33322F;--soft:#5A5A59;--blue:#85B2C4;--blue-deep:#3B7A91;--mist:#EDF4F6;--line:#E7EBEC;--bg:#F6F8F9;--warn-bg:#FDF3E1;--warn:#7A4F08;--ok-bg:#E6F2EC;--ok:#22573F;--wa:#1E7F45;--gris:#F1F2F2;--gris-txt:#6B6B69}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-.card{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px}
-h1{font-size:18px;margin:0 0 4px}
-p{margin:0 0 18px;color:var(--muted)}
-ul{list-style:none;margin:0;padding:0}
-li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
-.v{font-weight:600}
-.ok{color:var(--ok)}.bad{color:var(--bad)}
-.err{margin-top:16px;padding:10px 12px;border-radius:8px;background:var(--bad-bg);color:var(--bad);font-size:13px;display:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Mulish,system-ui,-apple-system,sans-serif}
+main{max-width:460px;margin:0 auto;padding:20px 16px 110px}
+.cab{display:flex;gap:12px;align-items:center;margin-bottom:14px}
+.logo{width:48px;height:48px;border-radius:12px;flex-shrink:0;object-fit:contain;background:var(--mist);display:flex;align-items:center;justify-content:center;font:600 17px Poppins,sans-serif;color:var(--blue-deep)}
+h1{font:600 19px/1.25 Poppins,system-ui,sans-serif;margin:0}
+.sub{color:var(--soft);margin:2px 0 0;font-size:14px}
+.pasos{display:flex;gap:6px;margin-bottom:14px}
+.pasos div{flex:1}
+.pasos i{display:block;height:5px;border-radius:3px;background:#D9E2E5}
+.pasos span{display:block;margin-top:5px;font:700 12px Mulish,sans-serif;color:var(--soft)}
+.pasos .on i{background:var(--blue-deep)}
+.pasos .on span{color:var(--blue-deep)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.paso{font:600 15px/1.3 Poppins,sans-serif;color:var(--blue-deep);margin:0 0 10px}
+.info{font-size:14px;color:var(--soft);margin:2px 0 0}
+.check{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:15px;cursor:pointer}
+.check input{width:22px;height:22px;flex-shrink:0;accent-color:var(--blue-deep);margin:0}
+label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);margin:14px 0 6px}
+.inp{width:100%;font:600 16px Mulish,sans-serif;color:var(--ink);padding:12px;border:1.5px solid var(--blue);border-radius:12px;background:#fff}
+.inp:focus{outline:2px solid var(--blue-deep);outline-offset:1px}
+.ayuda{margin:6px 0 0;font-size:13px;color:var(--soft)}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font:700 16px Mulish,sans-serif;background:var(--blue-deep);color:#fff;cursor:pointer;text-align:center;text-decoration:none}
+.btn:disabled{opacity:.6;cursor:default}
+.link{border:0;background:none;padding:0;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer;text-align:left}
+.fijo{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(246,248,249,.96);border-top:1px solid var(--line)}
+.fijo .btn{max-width:428px;margin:0 auto}
+.dias{display:flex;gap:7px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.dia{flex:0 0 56px;scroll-snap-align:start;text-align:center;padding:7px 0;border:1.5px solid var(--line);border-radius:12px;background:#fff;font:600 12px Mulish,sans-serif;color:var(--soft);cursor:pointer}
+.dia b{display:block;font:600 18px Poppins,sans-serif;color:var(--ink)}
+.dia.cerrado{background:var(--gris);border-color:transparent;color:var(--gris-txt)}
+.dia.cerrado b{color:var(--gris-txt)}
+.dia.sel{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}
+.dia.sel b{color:#fff}
+.mes{font:600 13px Poppins,sans-serif;color:var(--soft);margin:0 0 6px}
+.bloque{font-size:14px;color:var(--soft);margin:12px 0 6px}
+.horas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.hora{padding:11px 0;text-align:center;border:1.5px solid var(--blue);border-radius:10px;background:#fff;font:700 15px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
+.hora:disabled{background:var(--gris);border-color:transparent;color:var(--gris-txt);text-decoration:line-through;cursor:default}
+.hora.sel{background:var(--blue-deep);color:#fff;border-color:var(--blue-deep)}
+.nota{border-radius:12px;padding:10px 14px;font-size:14px;margin-top:12px}
+.nota strong{display:block}
+.nota.ok{background:var(--ok-bg);color:var(--ok)}
+.nota.warn{background:var(--warn-bg);color:var(--warn)}
+.nota.neutra{background:var(--mist);color:var(--ink)}
+.vacio{color:var(--soft);font-size:15px;background:var(--mist);border-radius:12px;padding:12px 14px;margin:0}
+.error{background:#FCEBEB;color:#8f2a2a;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:14px}
+.error a{color:#8f2a2a;font-weight:700}
+.ind{margin:0;padding:0;list-style:none}
+.ind li{padding:8px 0;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+.ind li:first-child{border-top:0;padding-top:0}
+.ind strong{display:block;color:var(--ink)}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cat{display:block;width:100%;padding:0;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.cat img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:var(--mist)}
+.cat span{display:block;padding:9px 10px;font:600 14px/1.3 Poppins,sans-serif}
+.cat:last-child:nth-child(odd){grid-column:span 2}
+.cat:last-child:nth-child(odd) img{aspect-ratio:32/9}
+.volver{border:0;background:none;padding:0;margin:0 0 8px;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
+.serv{display:flex;gap:12px;width:100%;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+#servs .serv:first-child{border-top:0;padding-top:0}
+.thumb{width:76px;height:76px;flex-shrink:0;border-radius:12px;overflow:hidden;background:var(--mist);display:flex;align-items:center;justify-content:center;color:var(--blue-deep);font:600 24px Poppins,sans-serif}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.snombre{font:600 15px/1.3 Poppins,sans-serif;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0}
+.chip{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--gris);color:var(--soft)}
+.chip.precio{background:var(--mist);color:var(--blue-deep)}
+.resumen{font-size:14px;color:var(--soft);margin:0;line-height:1.45}
+.vermas{border:0;background:none;padding:0;font:700 13px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
+.detalle{white-space:pre-line;font-size:14px;color:var(--soft);background:var(--mist);border-radius:10px;padding:10px 12px;margin:8px 0 0}
+.elegir{margin-top:8px;font:700 14px Mulish,sans-serif;padding:8px 14px;border-radius:10px;border:0;background:var(--blue-deep);color:#fff;cursor:pointer}
+.elegido{display:flex;gap:12px;align-items:center}
+.elegido .thumb{width:64px;height:64px}
+.caja{background:var(--mist);border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:14px}
+.caja p{margin:0}
+.fn{display:grid;grid-template-columns:72px minmax(0,1fr) 92px;gap:8px}
+.cel{display:flex;gap:8px}
+.cel span{padding:12px;border-radius:12px;background:var(--gris);font:600 16px Mulish,sans-serif;color:var(--soft)}
+.op{display:flex;gap:10px;align-items:center;padding:12px;border:1.5px solid var(--line);border-radius:12px;font-size:15px;cursor:pointer;margin-top:8px}
+.op input{width:20px;height:20px;accent-color:var(--blue-deep);margin:0}
+.op:has(input:checked){border-color:var(--blue-deep);background:var(--mist)}
+.ok-icono{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;background:var(--ok-bg);display:flex;align-items:center;justify-content:center}
+.pill{display:inline-block;margin-top:10px;padding:4px 12px;border-radius:999px;background:var(--warn-bg);color:var(--warn);font:700 13px Mulish,sans-serif}
+.fila{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.fila span:first-child{color:var(--soft)}
+.fila span:last-child{font-weight:700;text-align:right}
+.wa{background:#fff;border:2px solid var(--wa);border-radius:16px;padding:16px;margin-bottom:14px}
+.wa .btn{background:var(--wa);display:flex;align-items:center;justify-content:center;gap:10px}
+.trampa{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<main class="card">
-  <h1>App de citas · Módulo 0</h1>
-  <p id="sub">Comprobando la conexión…</p>
-  <ul>
-    <li><span>Servidor (Vercel)</span><span class="v" id="srv">…</span></li>
-    <li><span>Base de datos (Firebase)</span><span class="v" id="fb">…</span></li>
-    <li><span>Configuración del centro</span><span class="v" id="cfg">…</span></li>
-    <li><span>Servicios cargados</span><span class="v" id="svc">…</span></li>
-    <li><span>Profesionales</span><span class="v" id="pro">…</span></li>
-  </ul>
-  <div class="err" id="err"></div>
+<main>
+  <header class="cab">
+    <div class="logo" id="logo" aria-hidden="true"></div>
+    <div><h1 id="cNombre">Reserva tu cita</h1><p class="sub" id="cSub"></p></div>
+  </header>
+
+  <div class="pasos" id="pasos" aria-hidden="true">
+    <div data-p="1"><i></i><span>1 Servicio</span></div>
+    <div data-p="2"><i></i><span>2 Fecha y hora</span></div>
+    <div data-p="3"><i></i><span>3 Tus datos</span></div>
+  </div>
+
+  <div class="error" id="error" role="alert" hidden></div>
+
+  <!-- 1a. Categorías -->
+  <section class="card" data-vista="cats">
+    <p class="paso">¿Qué atención necesitas?</p>
+    <div class="cats" id="cats"><p class="vacio">Cargando…</p></div>
+  </section>
+
+  <!-- 1b. Servicios de la categoría -->
+  <section class="card" data-vista="servs" hidden>
+    <button type="button" class="volver" id="volverCats">‹ Volver</button>
+    <p class="paso" id="catTitulo"></p>
+    <div id="servs"></div>
+  </section>
+
+  <!-- 1c y 2. Servicio elegido, FUM, fecha y hora -->
+  <div data-vista="agenda" hidden>
+    <section class="card">
+      <div class="elegido">
+        <div class="thumb" id="eImg"></div>
+        <div style="min-width:0;flex:1">
+          <p class="snombre" id="eNombre"></p>
+          <p class="info" id="eInfo"></p>
+        </div>
+      </div>
+      <label class="check" id="consultaBox" hidden><input type="checkbox" id="consulta"> <span id="consultaTxt"></span></label>
+      <button type="button" class="link" id="cambiar" style="margin-top:12px">Cambiar servicio</button>
+    </section>
+
+    <section class="card" id="fumCard" hidden>
+      <p class="paso">Tu embarazo</p>
+      <div id="fumBox">
+        <label class="lbl" for="fum" style="margin-top:0">¿Qué día empezó tu última regla?</label>
+        <input class="inp" type="date" id="fum">
+        <p class="ayuda">Es la FUM. Con ella calculamos tus semanas.</p>
+      </div>
+      <div id="fumRes"></div>
+      <button type="button" class="link" id="noRecuerdo" style="margin-top:12px">No recuerdo la fecha exacta</button>
+      <div id="aproxBox" hidden>
+        <label class="lbl" for="aprox">¿Cuántas semanas tienes, más o menos?</label>
+        <select class="inp" id="aprox"></select>
+        <p class="ayuda">Puedes continuar igual. El doctor lo revisará.</p>
+      </div>
+      <button type="button" class="btn" id="verFechas" style="margin-top:14px">Ver fechas disponibles</button>
+    </section>
+
+    <div id="calendario" hidden>
+      <div class="nota warn" id="avisoPrep" style="margin:0 0 14px" hidden></div>
+      <section class="card">
+        <p class="paso">Elige el día</p>
+        <p class="mes" id="mes"></p>
+        <div class="dias" id="dias"></div>
+        <p class="ayuda">Los días en gris no tienen horas libres. Desliza para ver más días →</p>
+        <div id="egDia"></div>
+      </section>
+      <section class="card">
+        <p class="paso">Elige la hora</p>
+        <div id="horas"></div>
+      </section>
+      <section class="card" id="indCard" hidden>
+        <p class="paso">Indicaciones</p>
+        <ul class="ind" id="ind"></ul>
+      </section>
+    </div>
+  </div>
+
+  <!-- 3a. Documento y fecha de nacimiento -->
+  <form data-vista="ident" id="formIdent" hidden novalidate>
+    <div class="caja" id="resumen1"></div>
+    <section class="card">
+      <p class="paso" style="margin:0">Primero, ¿quién eres?</p>
+      <p class="ayuda" style="margin:2px 0 0">Si ya te atendiste con nosotros, no tendrás que escribir todo de nuevo.</p>
+      <div id="tipoBox" hidden>
+        <label class="lbl" for="tipoDoc">Tipo de documento</label>
+        <select class="inp" id="tipoDoc">
+          <option value="DNI">DNI</option>
+          <option value="CE">Carné de extranjería</option>
+          <option value="PAS">Pasaporte</option>
+        </select>
+      </div>
+      <label class="lbl" for="numDoc" id="numDocLbl">DNI</label>
+      <input class="inp" id="numDoc" inputmode="numeric" autocomplete="off" maxlength="12">
+      <button type="button" class="link" id="sinDni" style="margin-top:6px;font-size:13px">No tengo DNI (carné de extranjería o pasaporte)</button>
+      <p class="lbl">Fecha de nacimiento</p>
+      <div class="fn">
+        <input class="inp" id="nacD" inputmode="numeric" maxlength="2" placeholder="Día" aria-label="Día de nacimiento">
+        <select class="inp" id="nacM" aria-label="Mes de nacimiento"></select>
+        <input class="inp" id="nacA" inputmode="numeric" maxlength="4" placeholder="Año" aria-label="Año de nacimiento">
+      </div>
+      <p class="ayuda">Pedimos las dos cosas para que nadie más pueda ver tus datos con solo tu documento.</p>
+    </section>
+    <button type="submit" class="btn" id="btnIdent">Continuar</button>
+  </form>
+
+  <!-- 3b. Paciente ya registrada -->
+  <form data-vista="reconocida" id="formRec" hidden novalidate>
+    <section class="card">
+      <p style="margin:0;font:600 18px/1.3 Poppins,sans-serif" id="hola"></p>
+      <p class="ayuda" style="margin-top:4px;font-size:14px">Ya tenemos tus datos. Solo confirma tu celular.</p>
+      <p class="lbl">¿Sigues usando este número?</p>
+      <label class="op"><input type="radio" name="mismoCel" value="si" checked> <span id="celFin"></span></label>
+      <label class="op"><input type="radio" name="mismoCel" value="no"> No, cambié de número</label>
+      <div id="nuevoCelBox" hidden>
+        <label class="lbl" for="nuevoCel">Tu nuevo celular</label>
+        <div class="cel"><span>+51</span><input class="inp" id="nuevoCel" type="tel" inputmode="numeric" maxlength="11"></div>
+      </div>
+    </section>
+    <div class="caja" id="resumen2"></div>
+    <label class="check" style="align-items:flex-start;font-size:14px;margin:0 0 14px"><input type="checkbox" id="acepto2"> <span>Acepto que el consultorio guarde mis datos para gestionar mi cita y mi atención.</span></label>
+    <button type="submit" class="btn" id="btnRec">Reservar mi cita</button>
+    <p class="ayuda" style="text-align:center">¿No eres tú? <button type="button" class="link volverIdent" style="font-size:13px">Volver</button></p>
+  </form>
+
+  <!-- 3b. Paciente nueva -->
+  <form data-vista="nueva" id="formNueva" hidden novalidate>
+    <div class="caja" id="resumen3"></div>
+    <section class="card">
+      <p class="paso" style="margin:0">Eres paciente nueva: completa tus datos</p>
+      <p class="ayuda" style="margin:2px 0 0" id="docTxt"></p>
+      <label class="lbl" for="nombres">Nombres</label>
+      <input class="inp" id="nombres" autocomplete="given-name" maxlength="60">
+      <label class="lbl" for="apellidos">Apellidos</label>
+      <input class="inp" id="apellidos" autocomplete="family-name" maxlength="60">
+      <label class="lbl" for="celular">Celular (WhatsApp)</label>
+      <div class="cel"><span>+51</span><input class="inp" id="celular" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11"></div>
+      <label class="lbl" for="correo">Correo <span style="font-weight:400;color:var(--soft)">(opcional)</span></label>
+      <input class="inp" id="correo" type="email" autocomplete="email" maxlength="100">
+      <div class="trampa" aria-hidden="true"><label>No llenar <input id="web" tabindex="-1" autocomplete="off"></label></div>
+    </section>
+    <label class="check" style="align-items:flex-start;font-size:14px;margin:0 0 14px"><input type="checkbox" id="acepto3"> <span>Acepto que el consultorio guarde mis datos para gestionar mi cita y mi atención.</span></label>
+    <button type="submit" class="btn" id="btnNueva">Reservar mi cita</button>
+    <p class="ayuda" style="text-align:center">Tu cita quedará pendiente hasta que el consultorio la confirme.</p>
+  </form>
+
+  <!-- 4. Listo -->
+  <div data-vista="listo" hidden>
+    <div style="text-align:center;margin-bottom:14px">
+      <div class="ok-icono"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#22573F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h2 style="margin:0;font:600 21px/1.3 Poppins,sans-serif" id="lHola"></h2>
+      <p style="margin:4px 0 0;color:var(--soft)">Tu cita quedó registrada.</p>
+      <span class="pill">Pendiente de confirmación</span>
+    </div>
+    <section class="card">
+      <p class="paso" style="margin-bottom:8px">Tu cita</p>
+      <div id="lFilas"></div>
+    </section>
+    <section class="wa">
+      <p style="margin:0 0 4px;font:600 16px/1.3 Poppins,sans-serif">Último paso: avísanos por WhatsApp</p>
+      <p style="margin:0 0 12px;font-size:14px;color:var(--soft)">Toca el botón y luego “Enviar”. <strong style="color:var(--warn)" id="lVence"></strong> Si no confirmamos tu cita antes, la hora se libera.</p>
+      <a class="btn" id="lWa" target="_blank" rel="noopener">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+        Enviar mi cita por WhatsApp
+      </a>
+    </section>
+    <section class="card">
+      <p class="paso">Indicaciones</p>
+      <ul class="ind" id="lInd"></ul>
+    </section>
+    <p class="ayuda" style="text-align:center" id="lPie"></p>
+    <p style="text-align:center;margin-top:16px"><button type="button" class="link" id="otraCita">Reservar otra cita</button></p>
+  </div>
 </main>
+
+<div class="fijo" id="fijo" hidden><button type="button" class="btn" id="continuar"></button></div>
+
 <script>
 const $ = (id) => document.getElementById(id);
-const pon = (id, txt, bien) => { $(id).textContent = txt; $(id).className = 'v ' + (bien ? 'ok' : 'bad'); };
-fetch('/api/salud', { cache: 'no-store' })
-  .then((r) => r.json())
-  .then((d) => {
-    pon('srv', '✓ En línea', true);
-    if (!d.ok) throw new Error(d.error);
-    pon('fb', '✓ Conectado', true);
-    pon('cfg', d.sembrado ? '✓ ' + d.centro : '✗ Falta sembrar', d.sembrado);
-    pon('svc', d.servicios, d.servicios > 0);
-    pon('pro', d.profesionales, d.profesionales > 0);
-    $('sub').textContent = d.sembrado ? 'Todo listo para el Módulo 1.' : 'Conectado. Falta el paso de sembrado.';
-  })
-  .catch((e) => {
-    if ($('srv').textContent === '…') pon('srv', '✗ Sin respuesta', false);
-    ['fb', 'cfg', 'svc', 'pro'].forEach((id) => { if ($(id).textContent === '…') pon(id, '—', false); });
-    $('sub').textContent = 'Hay un problema de conexión.';
-    $('err').style.display = 'block';
-    $('err').textContent = e.message;
-  });
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const DIA = { dom: 'Dom', lun: 'Lun', mar: 'Mar', mie: 'Mié', jue: 'Jue', vie: 'Vie', sab: 'Sáb' };
+const DIAL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const sol = (n) => 'S/ ' + n;
+const DIA_MS = 86400000;
+
+// Estado de la reserva
+let consultorio = {}, servicios = [], categorias = [];
+let actual = null, fechaSel = null, horaSel = null, aproxActivo = false, verCalendario = false;
+let ident = null; // { tipoDoc, numDoc, fechaNacimiento, registrada, nombre, celularFin }
+
+// ---------- Fechas (hora de Lima) ----------
+const hoyLima = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+const sumar = (f, n) => new Date(Date.parse(f) + n * DIA_MS).toISOString().slice(0, 10);
+const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DIA_MS);
+const dObj = (f) => new Date(f + 'T00:00:00Z');
+const fechaLarga = (f) => { const d = dObj(f); return `${DIAL[d.getUTCDay()]} ${d.getUTCDate()} de ${MES[d.getUTCMonth()]}`; };
+const fechaMedia = (f) => { const d = dObj(f); return `${d.getUTCDate()} de ${MES[d.getUTCMonth()]}`; };
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+function hora12(hhmm, corto) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')}` + (corto ? '' : ` ${h < 12 ? 'a.m.' : 'p.m.'}`);
+}
+function venceTexto(ms) {
+  const iso = new Date(ms - 5 * 3600000).toISOString();
+  const f = iso.slice(0, 10), h = hora12(iso.slice(11, 16));
+  const hoy = hoyLima();
+  if (f === hoy) return `hoy hasta las ${h}`;
+  if (f === sumar(hoy, 1)) return `mañana hasta las ${h}`;
+  return `el ${fechaLarga(f)} hasta las ${h}`;
+}
+const semTxt = (dias) => `${Math.floor(dias / 7)} semana${Math.floor(dias / 7) === 1 ? '' : 's'}` + (dias % 7 ? ` y ${dias % 7} día${dias % 7 === 1 ? '' : 's'}` : '');
+
+// ---------- Navegación entre pantallas ----------
+const PASO = { cats: 1, servs: 1, agenda: 1, ident: 3, reconocida: 3, nueva: 3, listo: 0 };
+let vistaActual = 'cats';
+function mostrar(v, sinHistorial) {
+  vistaActual = v;
+  document.querySelectorAll('[data-vista]').forEach((s) => { s.hidden = s.dataset.vista !== v; });
+  let p = PASO[v];
+  if (v === 'agenda' && verCalendario) p = 2;
+  document.querySelectorAll('#pasos [data-p]').forEach((d) => d.classList.toggle('on', Number(d.dataset.p) <= p));
+  $('pasos').hidden = !p;
+  $('error').hidden = true;
+  pintarFijo();
+  if (!sinHistorial) history.pushState({ v }, '');
+  window.scrollTo(0, 0);
+}
+window.addEventListener('popstate', (e) => {
+  let v = (e.state && e.state.v) || 'cats';
+  if (vistaActual === 'listo') v = 'listo';             // tras reservar, "atrás" no vuelve al formulario
+  else if (v === 'listo') v = 'cats';
+  if ((v === 'reconocida' || v === 'nueva') && !ident) v = 'ident';
+  if (v !== 'cats' && v !== 'servs' && !actual) v = 'cats';
+  mostrar(v, true);
+});
+
+function mostrarError(msg, conWa) {
+  const box = $('error');
+  box.replaceChildren(document.createTextNode(msg));
+  if (conWa) { box.append(' '); const a = el('a', null, 'Escribir por WhatsApp'); a.href = waLink('Hola, quisiera ayuda para reservar una cita.'); a.target = '_blank'; box.append(a); }
+  box.hidden = false;
+  box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+const waNumero = () => '51' + (consultorio.whatsapp || '970472115');
+const waLink = (txt) => `https://wa.me/${waNumero()}?text=${encodeURIComponent(txt)}`;
+
+async function api(url, datos) {
+  const opts = datos ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(datos) } : { cache: 'no-store' };
+  let r;
+  try { r = await fetch(url, opts); } catch { throw Object.assign(new Error('Sin conexión. Revisa tu internet e intenta de nuevo.'), {}); }
+  const d = await r.json().catch(() => ({ ok: false, error: 'Error del servidor. Intenta de nuevo.' }));
+  if (!d.ok) throw Object.assign(new Error(d.error || 'Error del servidor'), { codigo: d.codigo });
+  return d;
+}
+
+// ---------- 1. Servicio ----------
+function chips(s) {
+  const c = el('div', 'chips');
+  c.append(el('span', 'chip precio', s.precio == null ? 'Precio a consultar' : sol(s.precio)), el('span', 'chip', `${s.duracionMin} min`));
+  if (s.eg && s.eg.rangos) c.append(el('span', 'chip', s.eg.rangos.map(([a, b]) => `sem. ${a}–${b}+6`).join(' y ')));
+  return c;
+}
+function miniatura(s) {
+  const t = el('div', 'thumb');
+  if (s.imagen) { const i = el('img'); i.src = s.imagen; i.alt = ''; i.loading = 'lazy'; t.append(i); }
+  else t.textContent = s.nombre[0];
+  return t;
+}
+
+function verServicios(cat) {
+  const c = categorias.find((x) => x.categoria === cat);
+  $('catTitulo').textContent = c ? c.nombre : cat;
+  $('servs').replaceChildren(...servicios.filter((s) => s.categoria === cat).map((s) => {
+    const fila = el('div', 'serv');
+    const cuerpo = el('div'); cuerpo.style.minWidth = '0';
+    cuerpo.append(el('p', 'snombre', s.nombre), chips(s), el('p', 'resumen', s.descripcion));
+    if (s.detalle) {
+      const vm = el('button', 'vermas', 'Ver más'); vm.type = 'button';
+      const det = el('div', 'detalle', s.detalle); det.hidden = true;
+      vm.onclick = (ev) => { ev.stopPropagation(); det.hidden = !det.hidden; vm.textContent = det.hidden ? 'Ver más' : 'Ver menos'; };
+      cuerpo.append(vm, det);
+    }
+    const btn = el('button', 'elegir', 'Elegir'); btn.type = 'button';
+    btn.onclick = (ev) => { ev.stopPropagation(); elegir(s.id); };
+    cuerpo.append(el('div')); cuerpo.lastChild.append(btn);
+    fila.onclick = () => elegir(s.id);
+    fila.append(miniatura(s), cuerpo);
+    return fila;
+  }));
+  mostrar('servs');
+}
+
+function elegir(id) {
+  actual = servicios.find((s) => s.id === id);
+  $('consulta').checked = false;
+  fechaSel = null; horaSel = null;
+  $('eImg').replaceWith(Object.assign(miniatura(actual), { id: 'eImg' }));
+  $('eNombre').textContent = actual.nombre;
+  const fum = !!(actual.eg && actual.eg.requiereFUM);
+  $('fumCard').hidden = !fum;
+  verCalendario = !fum;
+  $('calendario').hidden = !verCalendario;
+  $('verFechas').hidden = false;
+  pintarServicio();
+  pintarFum();
+  mostrar('agenda');
+  if (verCalendario) cargarDisponibilidad();
+}
+
+function pintarServicio() {
+  const con = $('consulta').checked && actual.consulta;
+  const min = actual.duracionMin + (con ? actual.consulta.minutosExtra : 0);
+  const precio = actual.precio == null ? 'precio a consultar' : sol(actual.precio + (con ? actual.consulta.precio : 0));
+  let txt = `${min} min · ${precio}`;
+  if (actual.eg && actual.eg.rangos) txt += ' · ' + actual.eg.rangos.map(([a, b]) => `semana ${a} a ${b}`).join(' o ');
+  $('eInfo').textContent = txt;
+  $('consultaBox').hidden = !actual.consulta;
+  if (actual.consulta) $('consultaTxt').textContent = `Agregar consulta (+${sol(actual.consulta.precio)})`;
+  $('avisoPrep').hidden = !actual.cierreDiaAnterior;
+  if (actual.cierreDiaAnterior) $('avisoPrep').replaceChildren(el('strong', null, 'Requiere preparación'), document.createTextNode(`Se reserva hasta las ${hora12(actual.cierreDiaAnterior)} del día anterior.`));
+  const ind = actual.indicaciones || [];
+  $('indCard').hidden = !ind.length;
+  $('ind').replaceChildren(...ind.map((i) => { const li = el('li'); li.append(el('strong', null, i.titulo), document.createTextNode(i.texto)); return li; }));
+}
+
+// ---------- FUM y semanas ----------
+function fumValida() {
+  const v = $('fum').value;
+  if (!v || aproxActivo) return null;
+  const d = diasEntre(v, hoyLima());
+  return d >= 0 && d <= 44 * 7 ? v : null;
+}
+const rangos = () => (actual && actual.eg && actual.eg.rangos) || null;
+const enRango = (dias) => rangos().some(([a, b]) => Math.floor(dias / 7) >= a && Math.floor(dias / 7) <= b);
+
+function pintarFum() {
+  const res = $('fumRes');
+  res.replaceChildren();
+  $('fumBox').hidden = aproxActivo;
+  $('aproxBox').hidden = !aproxActivo;
+  $('noRecuerdo').textContent = aproxActivo ? 'Sí recuerdo la fecha de mi última regla' : 'No recuerdo la fecha exacta';
+  if (aproxActivo || !$('fum').value) return pintarEgDia();
+  const fum = fumValida();
+  if (!fum) { res.append(nota('warn', 'Revisa la fecha', 'No puede ser en el futuro ni de hace más de 44 semanas.')); return pintarEgDia(); }
+  const hoy = diasEntre(fum, hoyLima());
+  const r = rangos();
+  if (!r) { res.append(nota('ok', `Hoy tienes ${semTxt(hoy)}`)); return pintarEgDia(); }
+  const desde = sumar(fum, r[0][0] * 7), hasta = sumar(fum, r[r.length - 1][1] * 7 + 6);
+  const ideal = `Para este servicio lo ideal es entre la semana ${r.map(([a, b]) => `${a} y la ${b}`).join(', o entre la ')}`;
+  if (hasta < hoyLima()) res.append(nota('warn', `Hoy tienes ${semTxt(hoy)}`, `${ideal}, y ese rango ya pasó. Puedes reservar igual; el doctor lo revisará.`));
+  else if (desde > hoyLima()) res.append(nota('neutra', `Hoy tienes ${semTxt(hoy)}`, `${ideal}: desde el ${fechaMedia(desde)}.`));
+  else res.append(nota('ok', `Hoy tienes ${semTxt(hoy)}`, `${ideal}: hasta el ${fechaMedia(hasta)}.`));
+  pintarEgDia();
+}
+function nota(tipo, titulo, texto) {
+  const n = el('div', 'nota ' + tipo);
+  n.append(el('strong', null, titulo));
+  if (texto) n.append(document.createTextNode(texto));
+  return n;
+}
+function pintarEgDia() {
+  const box = $('egDia');
+  box.replaceChildren();
+  if (!actual || !actual.eg || !actual.eg.requiereFUM || !fechaSel) return;
+  const fum = fumValida();
+  if (!fum) return;
+  const dias = diasEntre(fum, fechaSel);
+  const d = dObj(fechaSel);
+  const cuando = `${cap(DIAL[d.getUTCDay()])} ${d.getUTCDate()}`;
+  if (!rangos()) box.append(nota('neutra', `${cuando}: tendrás ${semTxt(dias)}.`));
+  else if (enRango(dias)) box.append(nota('ok', `${cuando}: tendrás ${semTxt(dias)}.`, '✓ Buen momento para este servicio.'));
+  else box.append(nota('warn', `${cuando}: tendrás ${semTxt(dias)}.`, `Lo ideal es entre la semana ${rangos().map(([a, b]) => `${a} y la ${b}`).join(', o entre la ')}. Puedes reservar igual; el doctor lo revisará.`));
+}
+
+// ---------- 2. Fecha y hora ----------
+async function cargarDisponibilidad(fecha) {
+  $('horas').replaceChildren(el('p', 'vacio', 'Buscando horas…'));
+  horaSel = null; pintarFijo();
+  const q = new URLSearchParams({ servicio: actual.id, consulta: $('consulta').checked ? '1' : '0' });
+  if (fecha) q.set('fecha', fecha);
+  try {
+    const d = await api('/api/disponibilidad?' + q);
+    fechaSel = d.dia.fecha;
+    pintarDias(d.dias);
+    pintarHoras(d.dia);
+    pintarEgDia();
+  } catch (e) { $('horas').replaceChildren(); mostrarError(e.message); }
+}
+
+function pintarDias(dias) {
+  const cont = $('dias');
+  cont.replaceChildren(...dias.map((d) => {
+    const n = Number(d.fecha.slice(8));
+    const b = el('button', 'dia' + (d.estado === 'abierto' ? '' : ' cerrado') + (d.fecha === fechaSel ? ' sel' : ''));
+    b.type = 'button';
+    b.append(document.createTextNode(DIA[d.dia]), el('b', null, n));
+    b.setAttribute('aria-label', `${fechaLarga(d.fecha)}${d.estado === 'abierto' ? '' : ', sin horas'}`);
+    b.onclick = () => cargarDisponibilidad(d.fecha);
+    return b;
+  }));
+  $('mes').textContent = cap(MES[Number(fechaSel.slice(5, 7)) - 1]);
+  const sel = cont.querySelector('.sel');
+  if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
+function pintarHoras(dia) {
+  const cont = $('horas');
+  if (dia.estado !== 'abierto') { cont.replaceChildren(el('p', 'vacio', dia.motivo || 'Sin horas este día.')); return; }
+  const partes = [];
+  for (const bl of dia.bloques) {
+    partes.push(el('p', 'bloque', bl.nombre));
+    const grid = el('div', 'horas');
+    for (const h of bl.horas) {
+      const b = el('button', 'hora', hora12(h.hora, true));
+      b.type = 'button';
+      b.setAttribute('aria-label', hora12(h.hora) + (h.libre ? '' : ', ocupada'));
+      if (!h.libre) b.disabled = true;
+      else b.onclick = () => { cont.querySelectorAll('.hora.sel').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); horaSel = h.hora; pintarFijo(); };
+      grid.append(b);
+    }
+    partes.push(grid);
+  }
+  cont.replaceChildren(...partes);
+}
+
+function pintarFijo() {
+  const mostrarBtn = vistaActual === 'agenda' && verCalendario && fechaSel && horaSel;
+  $('fijo').hidden = !mostrarBtn;
+  if (mostrarBtn) { const d = dObj(fechaSel); $('continuar').textContent = `Continuar · ${DIA[['dom','lun','mar','mie','jue','vie','sab'][d.getUTCDay()]]} ${d.getUTCDate()}, ${hora12(horaSel)}`; }
+}
+
+// ---------- 3. Datos ----------
+function resumenCita() {
+  const con = $('consulta').checked && actual.consulta;
+  const precio = actual.precio == null ? 'precio a consultar' : sol(actual.precio + (con ? actual.consulta.precio : 0));
+  const min = actual.duracionMin + (con ? actual.consulta.minutosExtra : 0);
+  const frag = document.createDocumentFragment();
+  frag.append(el('p', 'snombre', actual.nombre + (con ? ' + consulta' : '')));
+  const p = el('p'); p.append(`${cap(fechaLarga(fechaSel))} · `, el('strong', null, hora12(horaSel))); frag.append(p);
+  frag.append(el('p', 'info', `${min} min · ${precio}`));
+  const b = el('button', 'link', 'Cambiar fecha u hora'); b.type = 'button'; b.style.marginTop = '6px';
+  b.onclick = () => mostrar('agenda');
+  frag.append(b);
+  return frag;
+}
+
+function irDatos() {
+  $('resumen1').replaceChildren(resumenCita());
+  mostrar(ident ? (ident.registrada ? 'reconocida' : 'nueva') : 'ident');
+  if (ident) $(ident.registrada ? 'resumen2' : 'resumen3').replaceChildren(resumenCita());
+}
+
+function leerNacimiento() {
+  const d = Number($('nacD').value), m = Number($('nacM').value), a = Number($('nacA').value);
+  if (!d || !m || !a || String(a).length !== 4) return null;
+  const f = `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const dt = dObj(f);
+  return !isNaN(dt) && dt.toISOString().slice(0, 10) === f ? f : null;
+}
+
+$('formIdent').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const tipoDoc = $('tipoDoc').value;
+  const numDoc = $('numDoc').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (tipoDoc === 'DNI' && !/^\d{8}$/.test(numDoc)) return mostrarError('El DNI debe tener 8 números.');
+  if (tipoDoc !== 'DNI' && numDoc.length < 6) return mostrarError('Revisa el número de tu documento.');
+  const fechaNacimiento = leerNacimiento();
+  if (!fechaNacimiento) return mostrarError('Revisa tu fecha de nacimiento: día, mes y año (4 números).');
+  $('btnIdent').disabled = true;
+  try {
+    const d = await api('/api/identificar', { tipoDoc, numDoc, fechaNacimiento });
+    if (d.noCoincide) { mostrarError('La fecha de nacimiento no coincide con la que tenemos para este documento. Revísala.', true); return; }
+    ident = { tipoDoc, numDoc, fechaNacimiento, registrada: d.registrada, nombre: d.nombre, celularFin: d.celularFin };
+    if (d.registrada) {
+      $('hola').textContent = `¡Hola de nuevo, ${d.nombre}!`;
+      $('celFin').replaceChildren('Sí, el que termina en ', el('strong', null, d.celularFin));
+    } else {
+      const [a, m, dd] = fechaNacimiento.split('-');
+      $('docTxt').textContent = `${$('tipoDoc').selectedOptions[0].textContent} ${numDoc} · nacida el ${dd}/${m}/${a}. Escribe tu nombre como figura en tu documento.`;
+    }
+    irDatos();
+  } catch (e) { mostrarError(e.message); }
+  finally { $('btnIdent').disabled = false; }
+};
+
+document.querySelectorAll('.volverIdent').forEach((b) => { b.onclick = () => { ident = null; mostrar('ident'); }; });
+document.querySelectorAll('input[name=mismoCel]').forEach((r) => { r.onchange = () => { $('nuevoCelBox').hidden = r.value !== 'no' || !r.checked; }; });
+
+async function reservar(boton, paciente, acepto) {
+  if (!acepto) return mostrarError('Para reservar, marca la casilla de aceptación de datos.');
+  const embarazo = actual.eg && actual.eg.requiereFUM
+    ? { fum: fumValida(), semanasAprox: aproxActivo && $('aprox').value ? Number($('aprox').value) : null }
+    : null;
+  boton.disabled = true;
+  const txt = boton.textContent; boton.textContent = 'Reservando…';
+  try {
+    const d = await api('/api/reservar', {
+      servicioId: actual.id, conConsulta: $('consulta').checked, fecha: fechaSel, hora: horaSel,
+      paciente: { tipoDoc: ident.tipoDoc, numDoc: ident.numDoc, fechaNacimiento: ident.fechaNacimiento, ...paciente },
+      embarazo, consentimiento: true, web: $('web').value,
+    });
+    ident.nombre = ident.nombre || d.cita.nombre;
+    if (paciente.celular) ident.celularFin = paciente.celular.slice(-3);
+    pintarListo(d.cita, d.consultorio);
+  } catch (e) {
+    if (e.codigo === 'HORA_TOMADA') { mostrar('agenda'); cargarDisponibilidad(fechaSel); mostrarError(e.message); }
+    else mostrarError(e.message, e.codigo === 'LIMITE');
+  } finally { boton.disabled = false; boton.textContent = txt; }
+}
+
+$('formRec').onsubmit = (ev) => {
+  ev.preventDefault();
+  const cambio = document.querySelector('input[name=mismoCel]:checked').value === 'no';
+  const cel = $('nuevoCel').value.replace(/\D/g, '');
+  if (cambio && !/^9\d{8}$/.test(cel)) return mostrarError('El nuevo celular debe tener 9 números y empezar con 9.');
+  reservar($('btnRec'), cambio ? { celular: cel } : {}, $('acepto2').checked);
+};
+
+$('formNueva').onsubmit = (ev) => {
+  ev.preventDefault();
+  const nombres = $('nombres').value.trim(), apellidos = $('apellidos').value.trim();
+  const celular = $('celular').value.replace(/\D/g, ''), correo = $('correo').value.trim();
+  if (nombres.length < 2) return mostrarError('Escribe tus nombres.');
+  if (apellidos.length < 2) return mostrarError('Escribe tus apellidos.');
+  if (!/^9\d{8}$/.test(celular)) return mostrarError('El celular debe tener 9 números y empezar con 9.');
+  if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) return mostrarError('Revisa tu correo (o déjalo vacío).');
+  reservar($('btnNueva'), { nombres, apellidos, celular, correo }, $('acepto3').checked);
+};
+
+// ---------- 4. Listo ----------
+function pintarListo(c, cons) {
+  consultorio = cons || consultorio;
+  $('lHola').textContent = `¡Listo, ${c.nombre}!`;
+  const filas = [
+    ['Servicio', c.servicio + (c.conConsulta ? ' + consulta' : '')],
+    ['Día', cap(fechaLarga(c.fecha))],
+    ['Hora', hora12(c.hora)],
+    ['Precio', c.precio == null ? 'A consultar' : sol(c.precio)],
+  ];
+  if (c.eg) filas.push(['Semanas ese día', c.eg.aprox ? c.eg.texto : c.eg.texto.replace('+', ' + ')]);
+  filas.push(['Código', c.codigo]);
+  if (consultorio.direccion) filas.push(['Lugar', consultorio.direccion + (consultorio.referencia ? ` (${consultorio.referencia})` : '')]);
+  $('lFilas').replaceChildren(...filas.map(([k, v]) => { const f = el('div', 'fila'); f.append(el('span', null, k), el('span', null, v)); return f; }));
+  if (consultorio.mapsUrl) { const a = el('a', 'link', 'Ver ubicación en el mapa'); a.href = consultorio.mapsUrl; a.target = '_blank'; a.rel = 'noopener'; a.style.display = 'inline-block'; a.style.marginTop = '8px'; $('lFilas').append(a); }
+  $('lVence').textContent = `Te guardamos la hora ${venceTexto(c.venceEn)}.`.replace('..', '.');
+  const msg = [
+    'Hola, acabo de reservar una cita:',
+    `• Servicio: ${c.servicio}${c.conConsulta ? ' + consulta' : ''}`,
+    `• Día: ${fechaLarga(c.fecha)}, ${hora12(c.hora)}`,
+    `• Paciente: ${c.nombreCompleto}`,
+    `• ${c.documento}`,
+    c.eg ? `• Semanas ese día: ${c.eg.texto}` : null,
+    `• Código: ${c.codigo}`,
+    'Quedo atenta a la confirmación.',
+  ].filter(Boolean).join('\n');
+  $('lWa').href = waLink(msg);
+  const ind = [...(c.indicaciones || [])];
+  if (consultorio.textoGeneral) ind.push({ titulo: 'Para todas las citas', texto: consultorio.textoGeneral });
+  $('lInd').replaceChildren(...ind.map((i) => { const li = el('li'); li.append(el('strong', null, i.titulo), document.createTextNode(i.texto)); return li; }));
+  $('lPie').textContent = `¿Necesitas cambiar o cancelar? Escríbenos al ${String(consultorio.whatsapp || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}.`;
+  mostrar('listo');
+  history.replaceState({ v: 'listo' }, '');
+}
+
+$('otraCita').onclick = () => {
+  actual = null; fechaSel = null; horaSel = null;
+  // La paciente ya quedó registrada: en la próxima reserva solo confirma su celular.
+  if (ident) {
+    ident.registrada = true;
+    $('hola').textContent = `¡Hola de nuevo, ${ident.nombre}!`;
+    $('celFin').replaceChildren('Sí, el que termina en ', el('strong', null, ident.celularFin));
+  }
+  $('formRec').reset(); $('formNueva').reset(); $('nuevoCelBox').hidden = true;
+  $('fum').value = ''; aproxActivo = false;
+  mostrar('cats');
+};
+
+// ---------- Arranque ----------
+function pintarConsultorio() {
+  if (consultorio.nombre) { $('cNombre').textContent = consultorio.nombre; document.title = `Reserva tu cita · ${consultorio.nombre}`; }
+  $('cSub').textContent = consultorio.subtitulo || '';
+  const logo = $('logo');
+  if (consultorio.logo) { const i = el('img', 'logo'); i.src = consultorio.logo; i.alt = ''; i.id = 'logo'; logo.replaceWith(i); }
+  else logo.textContent = (consultorio.nombre || 'DV').replace(/^(Dr|Dra)\.?\s+/i, '').split(' ').slice(0, 2).map((w) => w[0]).join('');
+}
+
+(function prepararFormularios() {
+  const hoy = hoyLima();
+  $('fum').max = hoy; $('fum').min = sumar(hoy, -44 * 7);
+  $('aprox').replaceChildren(el('option', null, 'No sé / Prefiero no decir'), ...Array.from({ length: 40 }, (_, i) => { const o = el('option', null, `${i + 3} semanas`); o.value = i + 3; return o; }));
+  $('aprox').options[0].value = '';
+  $('nacM').replaceChildren(Object.assign(el('option', null, 'Mes'), { value: '' }), ...MES.map((m, i) => Object.assign(el('option', null, cap(m)), { value: i + 1 })));
+})();
+
+$('volverCats').onclick = () => mostrar('cats');
+$('cambiar').onclick = () => verServicios(actual.categoria);
+$('consulta').onchange = () => { pintarServicio(); if (verCalendario) cargarDisponibilidad(fechaSel); };
+$('fum').oninput = pintarFum;
+$('noRecuerdo').onclick = () => { aproxActivo = !aproxActivo; pintarFum(); };
+$('verFechas').onclick = () => {
+  if (!aproxActivo && !fumValida()) return mostrarError($('fum').value ? 'Revisa la fecha de tu última regla.' : 'Escribe la fecha de tu última regla, o toca "No recuerdo la fecha exacta".');
+  $('error').hidden = true;
+  verCalendario = true;
+  $('calendario').hidden = false;
+  $('verFechas').hidden = true;
+  mostrar('agenda', true);
+  cargarDisponibilidad(fechaSel);
+  setTimeout(() => $('calendario').scrollIntoView({ behavior: 'smooth' }), 50);
+};
+$('continuar').onclick = irDatos;
+$('sinDni').onclick = () => { $('tipoBox').hidden = false; $('sinDni').hidden = true; $('tipoDoc').value = 'CE'; $('tipoDoc').onchange(); };
+$('tipoDoc').onchange = () => {
+  const t = $('tipoDoc').value;
+  $('numDocLbl').textContent = $('tipoDoc').selectedOptions[0].textContent;
+  $('numDoc').inputMode = t === 'DNI' ? 'numeric' : 'text';
+  $('numDoc').maxLength = t === 'DNI' ? 8 : 12;
+};
+$('tipoDoc').onchange();
+
+(async () => {
+  history.replaceState({ v: 'cats' }, '');
+  try {
+    const d = await api('/api/servicios');
+    consultorio = d.consultorio || {};
+    servicios = d.servicios; categorias = d.categorias;
+    pintarConsultorio();
+    $('cats').replaceChildren(...categorias.map((c) => {
+      const b = el('button', 'cat'); b.type = 'button';
+      const i = el('img'); i.src = c.imagen; i.alt = '';
+      b.append(i, el('span', null, c.nombre));
+      b.onclick = () => verServicios(c.categoria);
+      return b;
+    }));
+    // Enlace directo a un servicio: /?servicio=eco-morfologica-5d
+    const pre = new URLSearchParams(location.search).get('servicio');
+    if (pre && servicios.some((s) => s.id === pre)) elegir(pre);
+    else mostrar('cats', true);
+  } catch (e) { $('cats').replaceChildren(); mostrarError('No se pudo cargar la información: ' + e.message); }
+})();
 </script>
 </body>
 </html>

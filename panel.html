@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Días bloqueados · Panel</title>
+<title>Panel · Citas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Mulish:wght@400;600;700&display=swap" rel="stylesheet">
@@ -37,12 +37,38 @@ label.campo{display:block;font-size:13px;color:var(--soft);margin-bottom:4px}
 .msg{border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:14px}
 .msg.ok{background:var(--mist);color:var(--blue-deep)}
 .msg.err{background:var(--red-bg);color:var(--red)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 16px}
+.tabs button{padding:7px 13px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--soft);font:700 13px Mulish,sans-serif;cursor:pointer}
+.tabs button.on{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}
+.grupo{font:600 15px Poppins,sans-serif;color:var(--soft);margin:18px 0 8px}
+.cita{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.cita.gris{background:#F6F6F5}
+.cita .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.cita .top strong{font:600 15px Poppins,sans-serif}
+.cita p{margin:2px 0 0;font-size:14px}
+.cita .s{color:var(--soft)}
+.badge{flex-shrink:0;font:700 12px Mulish,sans-serif;padding:2px 9px;border-radius:999px}
+.b-pend{background:#FDF3E1;color:#7A4F08}
+.b-ok{background:#E6F2EC;color:#22573F}
+.b-venc{background:var(--line);color:var(--soft)}
+.alerta{color:#7A4F08;font-weight:700}
+.wa{display:inline-block;margin-top:4px;font:700 14px Mulish,sans-serif;color:#1E7F45}
+.acciones{display:flex;gap:8px;margin-top:10px}
+.acciones button{flex:1;border-radius:10px;padding:10px;font:700 14px Mulish,sans-serif;cursor:pointer}
+.si{border:0;background:var(--blue-deep);color:#fff}
+.no{border:1.5px solid var(--line);background:#fff;color:var(--red)}
+.acciones button:disabled{opacity:.6}
+select{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.cons label.campo{margin-top:12px}
+.logoPrev{width:64px;height:64px;border-radius:12px;background:var(--mist);display:flex;align-items:center;justify-content:center;overflow:hidden;font:600 20px Poppins,sans-serif;color:var(--blue-deep);flex-shrink:0}
+.logoPrev img{width:100%;height:100%;object-fit:contain}
+.btn2{border:1.5px solid var(--blue);border-radius:10px;background:#fff;padding:9px 14px;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <h1>Días bloqueados</h1>
+  <h1>Panel</h1>
   <div class="msg" id="msg" hidden></div>
 
   <section class="card" id="login">
@@ -55,6 +81,60 @@ label.campo{display:block;font-size:13px;color:var(--soft);margin-bottom:4px}
   </section>
 
   <div id="app" hidden>
+    <nav class="tabs" id="tabs">
+      <button type="button" data-tab="citas" class="on">Citas</button>
+      <button type="button" data-tab="dias">Días bloqueados</button>
+      <button type="button" data-tab="cons">Consultorio</button>
+    </nav>
+
+    <div id="tab-citas">
+      <div id="citas"><p class="vacio">Cargando…</p></div>
+      <p class="vacio" style="margin-top:14px;font-size:13px">Se actualiza solo cada minuto. Las citas pendientes que vencen dejan la hora libre para otras pacientes.</p>
+    </div>
+
+    <form id="tab-cons" class="cons" hidden novalidate>
+      <section class="card">
+        <p class="titulo">Cómo te ven tus pacientes</p>
+        <label class="campo">Logo</label>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+          <div class="logoPrev" id="logoPrev">DV</div>
+          <label class="btn2" for="logoArchivo">Cambiar logo</label>
+          <input type="file" id="logoArchivo" accept="image/*" hidden>
+          <button type="button" class="quitar" id="logoQuitar">Quitar</button>
+        </div>
+        <p class="vacio" style="margin-top:6px;font-size:13px">Se ajusta y se reduce solo. Mejor cuadrado y con fondo blanco o transparente.</p>
+        <label class="campo" for="cNombre">Nombre del consultorio</label>
+        <input id="cNombre" maxlength="80">
+        <label class="campo" for="cSub">Debajo del nombre</label>
+        <input id="cSub" maxlength="100">
+      </section>
+      <section class="card">
+        <p class="titulo">Dónde y cómo contactarte</p>
+        <label class="campo" for="cDir">Dirección</label>
+        <input id="cDir" maxlength="150">
+        <label class="campo" for="cRef">Referencia (opcional)</label>
+        <input id="cRef" maxlength="150" placeholder="Frente al parque…">
+        <label class="campo" for="cMaps">Enlace de Google Maps (opcional)</label>
+        <input id="cMaps" maxlength="300" placeholder="https://maps.app.goo.gl/…">
+        <label class="campo" for="cWa">WhatsApp de citas</label>
+        <input id="cWa" inputmode="numeric" maxlength="11">
+      </section>
+      <section class="card">
+        <p class="titulo">Reglas de las reservas</p>
+        <label class="campo" for="cTexto">Texto para todas las citas</label>
+        <input id="cTexto" maxlength="300">
+        <div class="dos" style="margin-top:12px">
+          <div><label class="campo" for="cPlazo">Plazo para confirmar</label>
+            <select id="cPlazo"><option value="1">1 hora</option><option value="2">2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="6">6 horas</option><option value="12">12 horas</option><option value="24">24 horas</option></select></div>
+          <div><label class="campo" for="cMax">Pendientes por paciente</label>
+            <select id="cMax"><option value="1">Máximo 1</option><option value="2">Máximo 2</option><option value="3">Máximo 3</option></select></div>
+        </div>
+        <p class="vacio" style="margin-top:8px;font-size:13px">El plazo cuenta solo horas de atención: si reservan de noche, empieza a correr cuando abre el consultorio.</p>
+      </section>
+      <button class="btn" type="submit" id="consBtn">Guardar cambios</button>
+    </form>
+
+    <div id="tab-dias" hidden>
     <section class="card">
       <div class="mesnav">
         <button type="button" id="prev" aria-label="Mes anterior">‹</button>
@@ -85,6 +165,7 @@ label.campo{display:block;font-size:13px;color:var(--soft);margin-bottom:4px}
       <p class="titulo">Ya bloqueados</p>
       <div id="lista"></div>
     </section>
+    </div>
   </div>
 </main>
 <script>
@@ -105,7 +186,7 @@ const corta = (f) => { const [, m, d] = f.split('-').map(Number); return `${d} $
 async function api(metodo, datos) {
   const opts = { method: metodo, headers: { 'x-clave': clave } };
   let url = '/api/panel';
-  if (metodo === 'GET') url += '?mes=' + (datos || '');
+  if (metodo === 'GET') url += '?' + (datos || '');
   else { opts.headers['content-type'] = 'application/json'; opts.body = JSON.stringify(datos); }
   const r = await fetch(url, opts);
   const d = await r.json();
@@ -115,7 +196,7 @@ async function api(metodo, datos) {
 }
 
 async function cargar(m) {
-  const d = await api('GET', m || '');
+  const d = await api('GET', 'mes=' + (m || ''));
   mes = d.mes;
   const [y, mm] = mes.split('-').map(Number);
   $('mesTxt').textContent = `${MES[mm - 1][0].toUpperCase() + MES[mm - 1].slice(1)} ${y}`;
@@ -188,11 +269,159 @@ $('bloqForm').onsubmit = async (ev) => {
   $('bloqBtn').disabled = false;
 };
 
+// ---------- Citas ----------
+const DIAL = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+function cuando(ms) {
+  const d = new Date(ms - 5 * 3600000);
+  const h = d.getUTCHours(), m = d.getUTCMinutes();
+  return `${DIAL[d.getUTCDay()]} ${d.getUTCDate()} ${MESC[d.getUTCMonth()]} · ${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`;
+}
+function falta(ms, ahora) {
+  const min = Math.max(1, Math.round((ms - ahora) / 60000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60), r = min % 60;
+  return h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : `${h} h${r ? ' ' + r + ' min' : ''}`;
+}
+
+function tarjetaCita(c, ahora) {
+  const t = el('div', 'cita' + (c.estado === 'vencida' ? ' gris' : ''));
+  const top = el('div', 'top');
+  top.append(el('strong', null, cuando(c.inicio)));
+  const badge = c.estado === 'pendiente' ? el('span', 'badge b-pend', `Vence en ${falta(c.venceEn, ahora)}`)
+    : c.estado === 'confirmada' ? el('span', 'badge b-ok', 'Confirmada')
+    : el('span', 'badge b-venc', 'Vencida · hora liberada');
+  top.append(badge);
+  t.append(top);
+  const precio = c.precio == null ? 'precio a consultar' : 'S/ ' + c.precio;
+  const s = el('p', null, `${c.servicio}${c.conConsulta ? ' + consulta' : ''} · ${precio}`);
+  if (!c.pacienteNueva) s.append(' · ', el('strong', null, 'paciente que regresa'));
+  t.append(s);
+  t.append(el('p', 's', [c.nombre, c.documento, c.edad != null ? `${c.edad} años` : null].filter(Boolean).join(' · ')));
+  if (c.eg) {
+    const fueraTxt = c.eg.fueraDeRango ? ' · fuera del rango ideal' : '';
+    if (c.eg.aprox) t.append(el('p', 'alerta', `Sin FUM exacta · dice ${c.eg.texto}${fueraTxt}`));
+    else t.append(el('p', c.eg.fueraDeRango ? 'alerta' : 's', `FUM ${c.fum.split('-').reverse().join('/')} · ${c.eg.texto} ese día${fueraTxt}`));
+  } else if (c.requiereFUM) {
+    t.append(el('p', 'alerta', 'Sin FUM exacta · no indicó semanas'));
+  }
+  const wa = el('a', 'wa', `${c.celular.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')} · Abrir WhatsApp`);
+  wa.href = `https://wa.me/51${c.celular}`; wa.target = '_blank'; wa.rel = 'noopener';
+  t.append(wa);
+  t.append(el('p', 's', `Código ${c.codigo}`));
+
+  const acc = el('div', 'acciones');
+  if (c.estado !== 'confirmada') acc.append(boton('si', c.estado === 'vencida' ? 'Confirmar igual' : 'Confirmar', () => accion('confirmar', c)));
+  acc.append(boton('no', 'Cancelar', () => accion('cancelar', c), true));
+  t.append(acc);
+  return t;
+}
+function boton(cls, txt, fn, confirmar) {
+  const b = el('button', cls, txt); b.type = 'button';
+  b.onclick = async () => {
+    if (confirmar && b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro?'; return; }
+    b.disabled = true;
+    try { await fn(); } finally { b.disabled = false; }
+  };
+  return b;
+}
+async function accion(tipo, c) {
+  try {
+    await api('POST', { accion: tipo, id: c.id });
+    aviso(tipo === 'confirmar' ? `Cita de ${c.nombre.split(' ')[0]} confirmada.` : 'Cita cancelada. La hora quedó libre.', 'ok');
+    cargarCitas();
+  } catch (e) { aviso(e.message, 'err'); }
+}
+
+async function cargarCitas() {
+  const d = await api('GET', 'vista=citas');
+  const grupos = [
+    ['Por confirmar', d.citas.filter((c) => c.estado === 'pendiente')],
+    ['Confirmadas', d.citas.filter((c) => c.estado === 'confirmada')],
+    ['Vencidas (hora liberada)', d.citas.filter((c) => c.estado === 'vencida')],
+  ];
+  const partes = [];
+  for (const [titulo, lista] of grupos) {
+    if (!lista.length && titulo !== 'Por confirmar') continue;
+    partes.push(el('p', 'grupo', `${titulo} (${lista.length})`));
+    if (!lista.length) partes.push(el('p', 'vacio', 'No hay citas por confirmar.'));
+    lista.forEach((c) => partes.push(tarjetaCita(c, d.ahora)));
+  }
+  partes[0].style.marginTop = '0';
+  $('citas').replaceChildren(...partes);
+  const n = grupos[0][1].length;
+  document.querySelector('[data-tab=citas]').textContent = n ? `Citas (${n} por confirmar)` : 'Citas';
+  document.title = n ? `(${n}) Panel · Citas` : 'Panel · Citas';
+}
+
+// ---------- Consultorio ----------
+let logoNuevo; // undefined = sin cambios, null = quitar, 'data:…' = nuevo
+function pintarLogo(src, nombre) {
+  const p = $('logoPrev');
+  if (src) { const i = el('img'); i.src = src; i.alt = 'Logo'; p.replaceChildren(i); }
+  else p.textContent = (nombre || 'DV').replace(/^(Dr|Dra)\.?\s+/i, '').split(' ').slice(0, 2).map((w) => w[0]).join('');
+}
+async function cargarConsultorio() {
+  const { consultorio: c } = await api('GET', 'vista=consultorio');
+  $('cNombre').value = c.nombre || ''; $('cSub').value = c.subtitulo || '';
+  $('cDir').value = c.direccion || ''; $('cRef').value = c.referencia || ''; $('cMaps').value = c.mapsUrl || '';
+  $('cWa').value = c.whatsapp || ''; $('cTexto').value = c.textoGeneral || '';
+  $('cPlazo').value = String(c.plazoConfirmarHoras); $('cMax').value = String(c.maxPendientesPorDoc);
+  logoNuevo = undefined;
+  pintarLogo(c.logo, c.nombre);
+}
+$('logoArchivo').onchange = () => {
+  const f = $('logoArchivo').files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const lado = 256, k = Math.min(1, lado / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    let url = cv.toDataURL('image/webp', 0.85);
+    if (!url.startsWith('data:image/webp')) url = cv.toDataURL('image/png');
+    if (url.length > 290000) return aviso('El logo es muy pesado incluso reducido. Prueba con otra imagen.', 'err');
+    logoNuevo = url; pintarLogo(url);
+    URL.revokeObjectURL(img.src);
+    aviso('Logo listo. Toca "Guardar cambios".', 'ok');
+  };
+  img.onerror = () => aviso('No se pudo leer esa imagen.', 'err');
+  img.src = URL.createObjectURL(f);
+};
+$('logoQuitar').onclick = () => { logoNuevo = null; pintarLogo(null, $('cNombre').value); };
+$('tab-cons').onsubmit = async (ev) => {
+  ev.preventDefault();
+  $('consBtn').disabled = true;
+  const datos = {
+    nombre: $('cNombre').value, subtitulo: $('cSub').value, direccion: $('cDir').value, referencia: $('cRef').value,
+    mapsUrl: $('cMaps').value, whatsapp: $('cWa').value, textoGeneral: $('cTexto').value,
+    plazoConfirmarHoras: Number($('cPlazo').value), maxPendientesPorDoc: Number($('cMax').value),
+  };
+  if (logoNuevo !== undefined) datos.logo = logoNuevo;
+  try { await api('POST', { accion: 'consultorio', datos }); aviso('Guardado. Tus pacientes lo verán en 1 minuto.', 'ok'); logoNuevo = undefined; }
+  catch (e) { aviso(e.message, 'err'); }
+  $('consBtn').disabled = false;
+};
+
+// ---------- Pestañas ----------
+document.querySelectorAll('#tabs button').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    for (const t of ['citas', 'dias', 'cons']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    if (b.dataset.tab === 'citas') cargarCitas().catch((e) => aviso(e.message, 'err'));
+    if (b.dataset.tab === 'cons') cargarConsultorio().catch((e) => aviso(e.message, 'err'));
+    sessionStorage.setItem('tabPanel', b.dataset.tab);
+  };
+});
+setInterval(() => { if (!$('app').hidden && !$('tab-citas').hidden && !document.hidden) cargarCitas().catch(() => {}); }, 60000);
+
 async function entrar() {
   try {
     await cargar();
     sessionStorage.setItem('clavePanel', clave);
     $('login').hidden = true; $('app').hidden = false;
+    const tab = sessionStorage.getItem('tabPanel') || 'citas';
+    document.querySelector(`#tabs [data-tab=${tab}]`).click();
     const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
     $('desde').min = $('hasta').min = hoy;
   } catch (e) { aviso(e.message, 'err'); }

@@ -94,4 +94,37 @@ function calcularDias(ctx) {
   return dias;
 }
 
-module.exports = { instante, fechaLima, sumarDias, diaSemana, duracion, esFecha, calcularDia, calcularDias, aMin, aHora };
+/**
+ * Plazo para confirmar una cita pendiente: cuenta solo las horas de atención del horario.
+ * Ej.: reserva a las 22:00 con plazo 2 h → vence a las 10:00 del siguiente día de atención.
+ * Nunca vence después del inicio de la propia cita.
+ */
+function vencimiento(desdeMs, horas, horario, topeMs) {
+  let resta = horas * 60; // minutos de atención que faltan
+  let fecha = fechaLima(desdeMs);
+  for (let i = 0; i < 31 && resta > 0; i++, fecha = sumarDias(fecha, 1)) {
+    for (const t of (horario && horario[diaSemana(fecha)]) || []) {
+      const ini = Math.max(instante(fecha, aMin(t.inicio)), desdeMs);
+      const fin = instante(fecha, aMin(t.fin));
+      if (fin <= ini) continue;
+      const disp = (fin - ini) / 60000;
+      if (disp >= resta) return Math.min(ini + resta * 60000, topeMs || Infinity);
+      resta -= disp;
+    }
+  }
+  return topeMs || desdeMs + horas * 3600000; // sin horario: horas corridas
+}
+
+// ¿Esta cita ocupa la agenda ahora? Confirmadas siempre; pendientes mientras no venza su plazo.
+function ocupa(cita, ahora) {
+  if (cita.estado === 'confirmada') return true;
+  if (cita.estado !== 'pendiente') return false;
+  return !cita.venceEn || cita.venceEn.toMillis() > ahora;
+}
+
+// Edad gestacional en días a una fecha dada, a partir de la FUM ('AAAA-MM-DD').
+function diasGestacion(fum, fecha) {
+  return Math.round((Date.parse(fecha) - Date.parse(fum)) / 86400000);
+}
+
+module.exports = { instante, fechaLima, sumarDias, diaSemana, duracion, esFecha, calcularDia, calcularDias, aMin, aHora, vencimiento, ocupa, diasGestacion };

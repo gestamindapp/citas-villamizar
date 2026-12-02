@@ -1,11 +1,9 @@
 // GET /api/disponibilidad?servicio=ID&consulta=1&fecha=AAAA-MM-DD
 // Devuelve los días reservables (hasta la ventana del centro) y las horas del día pedido.
 // Si no se indica fecha, usa el primer día con horas libres. Solo lectura: no reserva nada.
-const { admin, getDb } = require('./_lib/firebase');
+const { getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
-
-const ESTADOS_QUE_OCUPAN = ['pendiente', 'confirmada'];
-const DIA_MS = 86400000;
+const { cargarOcupados } = require('./_lib/ocupacion');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -35,24 +33,8 @@ module.exports = async (req, res) => {
     const hoy = agenda.fechaLima(ahora);
     const desde = agenda.instante(hoy, 0);
     const hasta = agenda.instante(agenda.sumarDias(hoy, (centro.ventanaReservaDias || 30) + 1), 0);
-    const ts = (ms) => admin.firestore.Timestamp.fromMillis(ms);
-
-    // Consultas por un solo campo (no requieren índices compuestos); el resto se filtra aquí.
-    const [bloqSnap, citasSnap] = await Promise.all([
-      db.collection('bloqueos').where('fin', '>', ts(desde)).get(),
-      db.collection('citas').where('inicio', '>=', ts(desde - DIA_MS)).where('inicio', '<', ts(hasta)).get(),
-    ]);
-    const ocupados = [];
-    bloqSnap.forEach((d) => {
-      const b = d.data();
-      if (b.profesionalId && b.profesionalId !== profesionalId) return;
-      ocupados.push({ inicio: b.inicio.toMillis(), fin: b.fin.toMillis(), bloqueo: true, motivo: b.motivo || null });
-    });
-    citasSnap.forEach((d) => {
-      const c = d.data();
-      if (c.profesionalId !== profesionalId || !ESTADOS_QUE_OCUPAN.includes(c.estado)) return;
-      ocupados.push({ inicio: c.inicio.toMillis(), fin: c.fin.toMillis() });
-    });
+    // Bloqueos y citas que ocupan (confirmadas y pendientes cuyo plazo no venció).
+    const ocupados = await cargarOcupados(db, profesionalId, desde, hasta, ahora);
 
     const ctx = { centro, profesional, servicio, conConsulta, ocupados, ahora };
     const dias = agenda.calcularDias(ctx);
