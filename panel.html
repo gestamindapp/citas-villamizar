@@ -53,6 +53,10 @@ label.campo{display:block;font-size:13px;color:var(--soft);margin-bottom:4px}
 .b-venc{background:var(--line);color:var(--soft)}
 .alerta{color:#7A4F08;font-weight:700}
 .wa{display:inline-block;margin-top:4px;font:700 14px Mulish,sans-serif;color:#1E7F45}
+.enviar{display:block;margin-top:10px;border-radius:10px;padding:11px;background:#1E7F45;color:#fff;font:700 14px Mulish,sans-serif;text-align:center;text-decoration:none}
+.enviada{margin:10px 0 0!important;color:#22573F;font-weight:700}
+.enviada a{color:var(--blue-deep);margin-left:6px}
+.cita.resalta{outline:3px solid #1E7F45;outline-offset:2px}
 .acciones{display:flex;gap:8px;margin-top:10px}
 .acciones button{flex:1;border-radius:10px;padding:10px;font:700 14px Mulish,sans-serif;cursor:pointer}
 .si{border:0;background:var(--blue-deep);color:#fff}
@@ -270,6 +274,7 @@ $('bloqForm').onsubmit = async (ev) => {
 };
 
 // ---------- Citas ----------
+let cons = {}; // datos del consultorio para el mensaje de confirmación
 const DIAL = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 function cuando(ms) {
   const d = new Date(ms - 5 * 3600000);
@@ -309,11 +314,54 @@ function tarjetaCita(c, ahora) {
   t.append(wa);
   t.append(el('p', 's', `Código ${c.codigo}`));
 
+  if (c.estado === 'confirmada') t.append(avisoConfirmacion(c));
   const acc = el('div', 'acciones');
   if (c.estado !== 'confirmada') acc.append(boton('si', c.estado === 'vencida' ? 'Confirmar igual' : 'Confirmar', () => accion('confirmar', c)));
   acc.append(boton('no', 'Cancelar', () => accion('cancelar', c), true));
   t.append(acc);
+  t.dataset.id = c.id;
   return t;
+}
+
+// Mensaje de confirmación para la paciente (se abre en WhatsApp; el doctor solo toca Enviar)
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function mensajeConfirmacion(c) {
+  const d = new Date(c.inicio - 5 * 3600000);
+  const h = d.getUTCHours(), m = d.getUTCMinutes();
+  const hora = `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`;
+  const lugar = cons.direccion ? cons.direccion + (cons.referencia ? ` (${cons.referencia})` : '') : '';
+  const lineas = [
+    `Hola ${c.nombres.split(' ')[0]}, tu cita está CONFIRMADA:`,
+    `• ${c.servicio}${c.conConsulta ? ' + consulta' : ''}`,
+    `• ${DIAS[d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]} a las ${hora}`,
+    lugar ? `• Lugar: ${lugar}` : null,
+    cons.mapsUrl ? `• Ubicación: ${cons.mapsUrl}` : null,
+    `• Código: ${c.codigo}`,
+  ];
+  for (const i of c.indicaciones || []) lineas.push('', `*${i.titulo}*`, i.texto);
+  if (cons.textoGeneral) lineas.push('', cons.textoGeneral);
+  lineas.push('', 'Si no puedes asistir, avísanos por este medio.', cons.nombre || '');
+  return lineas.filter((x) => x !== null).join('\n').trim();
+}
+function avisoConfirmacion(c) {
+  const url = `https://wa.me/51${c.celular}?text=${encodeURIComponent(mensajeConfirmacion(c))}`;
+  const marcar = () => { api('POST', { accion: 'avisada', id: c.id }).then(() => cargarCitas()).catch(() => {}); };
+  if (c.avisadaEn) {
+    const p = el('p', 'enviada', `✓ Confirmación enviada · ${horaCorta(c.avisadaEn)} `);
+    const re = el('a', null, 'Reenviar'); re.href = url; re.target = '_blank'; re.rel = 'noopener'; re.onclick = marcar;
+    p.append(re);
+    return p;
+  }
+  const a = el('a', 'enviar', 'Enviar confirmación por WhatsApp');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.onclick = marcar;
+  return a;
+}
+function horaCorta(ms) {
+  const d = new Date(ms - 5 * 3600000), h = d.getUTCHours();
+  const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+  const pre = d.toISOString().slice(0, 10) === hoy ? '' : `${d.getUTCDate()} ${MESC[d.getUTCMonth()]}, `;
+  return `${pre}${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`;
 }
 function boton(cls, txt, fn, confirmar) {
   const b = el('button', cls, txt); b.type = 'button';
@@ -327,13 +375,16 @@ function boton(cls, txt, fn, confirmar) {
 async function accion(tipo, c) {
   try {
     await api('POST', { accion: tipo, id: c.id });
-    aviso(tipo === 'confirmar' ? `Cita de ${c.nombre.split(' ')[0]} confirmada.` : 'Cita cancelada. La hora quedó libre.', 'ok');
-    cargarCitas();
+    aviso(tipo === 'confirmar' ? `Cita de ${c.nombre.split(' ')[0]} confirmada. Ahora toca "Enviar confirmación por WhatsApp".` : 'Cita cancelada. La hora quedó libre.', 'ok');
+    await cargarCitas();
+    const card = tipo === 'confirmar' && document.querySelector(`.cita[data-id="${c.id}"]`);
+    if (card) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); card.classList.add('resalta'); }
   } catch (e) { aviso(e.message, 'err'); }
 }
 
 async function cargarCitas() {
   const d = await api('GET', 'vista=citas');
+  cons = d.consultorio || {};
   const grupos = [
     ['Por confirmar', d.citas.filter((c) => c.estado === 'pendiente')],
     ['Confirmadas', d.citas.filter((c) => c.estado === 'confirmada')],

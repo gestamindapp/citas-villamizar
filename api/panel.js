@@ -1,7 +1,7 @@
 // /api/panel — citas, días bloqueados y datos del consultorio. Protegido con la clave ADMIN_CLAVE de Vercel.
 // GET  ?vista=citas                 → citas de hoy en adelante
 // GET  ?vista=consultorio           → datos del consultorio
-// POST {accion:'confirmar'|'cancelar', id}
+// POST {accion:'confirmar'|'cancelar'|'avisada', id}
 // POST {accion:'consultorio', datos}
 // GET  ?mes=AAAA-MM                 → feriados del mes (con su estado) + bloqueos vigentes
 // POST {accion:'bloquear', desde, hasta, motivo}
@@ -92,6 +92,13 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    // El doctor tocó "Enviar confirmación por WhatsApp": se anota la hora para saber a quién ya se avisó.
+    if (body.accion === 'avisada') {
+      if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
+      await db.doc(`citas/${body.id}`).update({ avisadaEn: admin.firestore.FieldValue.serverTimestamp() });
+      return res.status(200).json({ ok: true });
+    }
+
     if (body.accion === 'confirmar' || body.accion === 'cancelar') {
       if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
       const r = await cambiarCita(db, body.id, body.accion);
@@ -115,7 +122,14 @@ module.exports = async (req, res) => {
 async function listarCitas(db) {
   const ahora = Date.now();
   const hoy = agenda.fechaLima(ahora);
-  const snap = await db.collection('citas').where('inicio', '>=', ts(agenda.instante(hoy, 0))).orderBy('inicio').limit(300).get();
+  const [snap, servSnap, consultorio] = await Promise.all([
+    db.collection('citas').where('inicio', '>=', ts(agenda.instante(hoy, 0))).orderBy('inicio').limit(300).get(),
+    db.collection('servicios').get(),
+    leerConsultorio(db),
+  ]);
+  // Indicaciones de cada servicio, para el mensaje de confirmación
+  const indicaciones = {};
+  servSnap.forEach((d) => { indicaciones[d.id] = d.data().indicaciones || []; });
   const citas = [];
   snap.forEach((d) => {
     const c = d.data();
@@ -139,9 +153,13 @@ async function listarCitas(db) {
       eg: c.eg || null,
       requiereFUM: !!c.requiereFUM,
       pacienteNueva: c.pacienteNueva !== false,
+      nombres: p.nombres || '',
+      indicaciones: indicaciones[c.servicioId] || [],
+      avisadaEn: c.avisadaEn ? c.avisadaEn.toMillis() : null,
     });
   });
-  return { ahora, citas };
+  const { nombre, direccion, referencia, mapsUrl, whatsapp, textoGeneral } = consultorio;
+  return { ahora, citas, consultorio: { nombre, direccion, referencia, mapsUrl, whatsapp, textoGeneral } };
 }
 
 // Confirmar o cancelar. Confirmar una cita vencida solo se permite si su hora sigue libre.

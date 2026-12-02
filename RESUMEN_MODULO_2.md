@@ -12,10 +12,11 @@
    - **Ya registrada** (coinciden documento y fecha): "¡Hola de nuevo, María Elena!" y solo confirma el celular (o escribe el nuevo).
    - **Nueva**: nombres, apellidos, celular; correo opcional.
    - Casilla de consentimiento obligatoria.
-5. **Listo**: resumen, código (VZ-XXXX), "te guardamos la hora hasta…", indicaciones del servicio + texto general, botón de WhatsApp con el mensaje armado.
+5. **Listo**: resumen, código (VZ-XXXX), "¿Qué sigue?" (el consultorio te enviará la confirmación por WhatsApp a tu número), "te guardamos la hora hasta…", indicaciones del servicio + texto general, y un botón discreto "¿Tienes dudas? Escríbenos".
 
 **Panel** (`/panel`, misma clave `ADMIN_CLAVE`), tres pestañas:
 - **Citas**: Por confirmar (con cuenta regresiva), Confirmadas, Vencidas. Confirmar / Cancelar / Abrir WhatsApp. Se actualiza cada minuto.
+  - Al confirmar aparece **"Enviar confirmación por WhatsApp"**: abre WhatsApp con el mensaje listo para la paciente (servicio, día, hora, lugar, mapa, código, indicaciones de preparación y texto general). Al tocarlo queda anotado "✓ Confirmación enviada · hora" (con "Reenviar").
 - **Días bloqueados**: lo del Módulo 1, sin cambios.
 - **Consultorio**: logo, nombre, subtítulo, dirección, referencia, Google Maps, WhatsApp, texto general, plazo para confirmar, máximo de pendientes.
 
@@ -31,7 +32,7 @@
 ## Datos nuevos en Firestore
 
 - **`pacientes/{TIPO-NUMERO}`** (ej. `DNI-45871236`): nombres, apellidos, tipoDoc, dni, fechaNacimiento, celular, correo, celularesAnteriores[], intentos, creadoEn.
-- **`citas/{id}`**: codigo, profesionalId, servicioId, servicioNombre, conConsulta, inicio, fin, estado, **venceEn**, pacienteId, pacienteNueva, paciente{…, fum, semanasAprox}, eg{dias, texto, aprox, fueraDeRango}, requiereFUM, precio, origen, tokenGestion, gcalEventId, creadoEn, confirmadaEn/canceladaEn.
+- **`citas/{id}`**: codigo, profesionalId, avisadaEn (cuándo se envió la confirmación), servicioId, servicioNombre, conConsulta, inicio, fin, estado, **venceEn**, pacienteId, pacienteNueva, paciente{…, fum, semanasAprox}, eg{dias, texto, aprox, fueraDeRango}, requiereFUM, precio, origen, tokenGestion, gcalEventId, creadoEn, confirmadaEn/canceladaEn.
 - **`config/consultorio`**: datos de la pestaña Consultorio (logo guardado como imagen pequeña dentro del documento).
 - **`turnos/{profesional}_{fecha}`**: solo candado, sin datos.
 
@@ -54,6 +55,8 @@
 | `vercel.json` | `/prueba` redirige a `/` |
 
 ## Pendiente / siguiente
+
+- El doctor ya no recibe un WhatsApp de la paciente al reservar: debe revisar el panel (la pestaña del navegador muestra "(2) Panel" con las pendientes). En el siguiente módulo: aviso automático al doctor (correo) y confirmación automática a la paciente tras el abono.
 
 - El doctor llena la pestaña Consultorio (dirección, logo).
 - `prueba.html` se puede borrar del repositorio (ya redirige).

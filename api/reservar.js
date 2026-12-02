@@ -155,7 +155,7 @@ module.exports = async (req, res) => {
         gcalEventId: null,
         creadoEn: marca,
       });
-      return { nombre: datos.nombres.split(' ')[0], nombreCompleto: `${datos.nombres} ${datos.apellidos}`, venceEn, precio };
+      return { nombre: datos.nombres.split(' ')[0], nombreCompleto: `${datos.nombres} ${datos.apellidos}`, celular: datos.celular, venceEn, precio };
     }
 
     res.status(200).json({
@@ -170,6 +170,7 @@ module.exports = async (req, res) => {
         precio: resultado.precio,
         nombre: resultado.nombre,
         nombreCompleto: resultado.nombreCompleto,
+        celular: resultado.celular,
         documento: `${doc.tipoDoc === 'DNI' ? 'DNI' : pac.TIPOS[doc.tipoDoc].nombre} ${doc.numDoc}`,
         venceEn: resultado.venceEn,
         eg,
