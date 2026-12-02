@@ -1,0 +1,88 @@
+// Correos desde el Gmail del consultorio, con una "contraseña de aplicación".
+// Variables en Vercel: GMAIL_USUARIO (ej. ginecologodanielvillamizar@gmail.com) y GMAIL_CLAVE_APP (16 letras).
+const nodemailer = require('nodemailer');
+
+let transporte = null;
+const configurado = () => !!(process.env.GMAIL_USUARIO && process.env.GMAIL_CLAVE_APP);
+
+function enviar({ para, asunto, html, texto, adjuntos, nombre }) {
+  if (!configurado()) throw new Error('Faltan GMAIL_USUARIO y GMAIL_CLAVE_APP en Vercel.');
+  if (!transporte) {
+    transporte = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user: process.env.GMAIL_USUARIO, pass: process.env.GMAIL_CLAVE_APP.replace(/\s/g, '') },
+    });
+  }
+  return transporte.sendMail({
+    from: { name: nombre || 'Consultorio', address: process.env.GMAIL_USUARIO },
+    to: para, subject: asunto, html, text: texto, attachments: adjuntos,
+  });
+}
+
+// ---------- Plantillas ----------
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const AZUL = '#3B7A91';
+
+function marco(titulo, cuerpo) {
+  return `<!doctype html><html><body style="margin:0;background:#F5F9FB;font-family:Arial,Helvetica,sans-serif;color:#33322F">
+<div style="max-width:560px;margin:0 auto;padding:20px 14px">
+<div style="background:#fff;border:1px solid #E7EBEC;border-radius:14px;padding:22px">
+<h1 style="margin:0 0 14px;font-size:21px;color:#2b2b2a">${esc(titulo)}</h1>
+${cuerpo}
+</div></div></body></html>`;
+}
+const filas = (pares) => `<table style="width:100%;border-collapse:collapse;font-size:15px">${pares.filter(Boolean).map(([k, v]) =>
+  `<tr><td style="padding:7px 0;border-top:1px solid #EEF2F4;color:#5A5A59;width:42%">${esc(k)}</td><td style="padding:7px 0;border-top:1px solid #EEF2F4;font-weight:bold">${esc(v)}</td></tr>`).join('')}</table>`;
+const boton = (url, txt, color = AZUL, borde = false) => borde
+  ? `<a href="${esc(url)}" style="display:block;margin-top:10px;padding:13px;border-radius:10px;border:2px solid ${color};color:${color};text-align:center;font-weight:bold;text-decoration:none">${esc(txt)}</a>`
+  : `<a href="${esc(url)}" style="display:block;margin-top:10px;padding:13px;border-radius:10px;background:${color};color:#fff;text-align:center;font-weight:bold;text-decoration:none">${esc(txt)}</a>`;
+const parrafo = (t, extra = '') => `<p style="margin:12px 0 0;font-size:15px;line-height:1.5;${extra}">${t}</p>`;
+
+// c: { paciente, servicio, cuando, lugar, mapsUrl, codigo, abono, precio, resto, operacion, celular, documento, edad, eg, indicaciones, textoGeneral, whatsapp }
+function correoDoctor(c, enlaces) {
+  const cuerpo = filas([
+    ['Paciente', c.paciente],
+    ['Documento · edad', [c.documento, c.edad != null ? `${c.edad} años` : null].filter(Boolean).join(' · ')],
+    ['Celular', c.celular],
+    ['Servicio', c.servicio],
+    ['Fecha y hora', c.cuando],
+    c.eg ? ['Semanas ese día', c.eg] : null,
+    ['Abono declarado', `S/ ${c.abono}` + (c.precio != null ? ` (total S/ ${c.precio})` : '')],
+    ['N.º de operación', c.operacion],
+    ['Código', c.codigo],
+  ]) + parrafo('La captura del pago va adjunta. Revisa en tu app que llegó. <strong>Si todo está bien, no tienes que hacer nada.</strong>')
+    + boton(enlaces.recibido, '✓ Pago recibido')
+    + boton(enlaces.noLlego, '✗ No llegó · cancelar cita', '#a52f22', true)
+    + parrafo('"No llegó" cancela la cita, libera la hora y avisa a la paciente por correo.', 'font-size:13px;color:#5A5A59')
+    + parrafo(`${enlaces.calendario ? 'Ya está en tu Google Calendar. · ' : ''}<a href="${esc(enlaces.panel)}" style="color:${AZUL}">Ver en el panel</a>`, 'font-size:13px;color:#5A5A59');
+  return marco('Nueva cita confirmada', cuerpo);
+}
+
+function correoPaciente(c) {
+  const ind = (c.indicaciones || []).map((i) => `<li style="margin-top:6px"><strong>${esc(i.titulo)}</strong><br>${esc(i.texto)}</li>`).join('');
+  const cuerpo = parrafo(`Hola ${esc(c.nombre)}, recibimos tu abono y tu cita está <strong>confirmada</strong>.`, 'margin-top:0')
+    + `<div style="margin-top:12px">${filas([
+      ['Servicio', c.servicio],
+      ['Fecha y hora', c.cuando],
+      c.lugar ? ['Lugar', c.lugar] : null,
+      ['Abono pagado', `S/ ${c.abono}`],
+      c.resto != null ? ['Pagas el día de tu cita', `S/ ${c.resto}`] : null,
+      ['Código', c.codigo],
+    ])}</div>`
+    + (c.mapsUrl ? boton(c.mapsUrl, 'Cómo llegar (Google Maps)', AZUL, true) : '')
+    + (c.calendarioUrl ? boton(c.calendarioUrl, 'Guardar en mi calendario') : '')
+    + (ind || c.textoGeneral ? `<div style="margin-top:16px;background:#FDECEF;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5"><strong>Para tu cita</strong>${c.textoGeneral ? `<br>${esc(c.textoGeneral)}` : ''}${ind ? `<ul style="margin:6px 0 0;padding-left:18px">${ind}</ul>` : ''}</div>` : '')
+    + (c.politica ? parrafo(`<strong>Si necesitas cancelar:</strong> ${esc(c.politica)}`, 'font-size:13px;color:#5A5A59') : '')
+    + parrafo(`¿Dudas o cambios? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
+  return marco('¡Tu cita está confirmada!', cuerpo);
+}
+
+function correoPagoNoLlego(c) {
+  const cuerpo = parrafo(`Hola ${esc(c.nombre)}, no pudimos verificar tu abono de <strong>S/ ${esc(c.abono)}</strong> (operación ${esc(c.operacion)}).`, 'margin-top:0')
+    + parrafo(`Por eso tu cita de <strong>${esc(c.servicio)}</strong> del <strong>${esc(c.cuando)}</strong> fue cancelada y la hora quedó libre.`)
+    + parrafo(`Si crees que es un error, escríbenos por WhatsApp al ${esc(c.whatsapp)} con la captura de tu pago y lo revisamos.`)
+    + (c.waUrl ? boton(c.waUrl, 'Escribir por WhatsApp', '#1E7F45') : '');
+  return marco('No pudimos verificar tu abono', cuerpo);
+}
+
+module.exports = { configurado, enviar, correoDoctor, correoPaciente, correoPagoNoLlego, esc };

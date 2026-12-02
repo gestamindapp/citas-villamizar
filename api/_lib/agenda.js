@@ -95,24 +95,12 @@ function calcularDias(ctx) {
 }
 
 /**
- * Plazo para confirmar una cita pendiente: cuenta solo las horas de atención del horario.
- * Ej.: reserva a las 22:00 con plazo 2 h → vence a las 10:00 del siguiente día de atención.
+ * Plazo para pagar el abono de una cita pendiente: horas de reloj desde la reserva (Yape y Plin funcionan siempre).
+ * Ej.: reserva el viernes a las 23:00 con plazo 2 h → vence el sábado a la 1:00 y la hora queda libre.
  * Nunca vence después del inicio de la propia cita.
  */
-function vencimiento(desdeMs, horas, horario, topeMs) {
-  let resta = horas * 60; // minutos de atención que faltan
-  let fecha = fechaLima(desdeMs);
-  for (let i = 0; i < 31 && resta > 0; i++, fecha = sumarDias(fecha, 1)) {
-    for (const t of (horario && horario[diaSemana(fecha)]) || []) {
-      const ini = Math.max(instante(fecha, aMin(t.inicio)), desdeMs);
-      const fin = instante(fecha, aMin(t.fin));
-      if (fin <= ini) continue;
-      const disp = (fin - ini) / 60000;
-      if (disp >= resta) return Math.min(ini + resta * 60000, topeMs || Infinity);
-      resta -= disp;
-    }
-  }
-  return topeMs || desdeMs + horas * 3600000; // sin horario: horas corridas
+function vencimiento(desdeMs, horas, topeMs) {
+  return Math.min(desdeMs + horas * 3600000, topeMs || Infinity);
 }
 
 // ¿Esta cita ocupa la agenda ahora? Confirmadas siempre; pendientes mientras no venza su plazo.

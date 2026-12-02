@@ -9,9 +9,27 @@ const PREDETERMINADO = {
   mapsUrl: '',
   whatsapp: '970472115',
   textoGeneral: 'Llega 15 minutos antes y trae tu DNI.',
-  plazoConfirmarHoras: 2,     // horas de atención para confirmar una cita pendiente
+  plazoConfirmarHoras: 2,     // horas (de reloj, desde la reserva) para subir el abono
   maxPendientesPorDoc: 2,     // citas pendientes a la vez por paciente
+  // Pagos (Yape / Plin)
+  qrPago: null,               // imagen del QR (data:image/…), se cambia desde el panel; sin ella se usa /img/pago/qr.jpg
+  pagoNombre: 'Daniel Villamizar Hernandez', // nombre que aparece al pagar
+  pagoCelular: '',            // número para Yape/Plin (opcional): se muestra para pagar sin escanear
+  abonoPorcentaje: 30,        // % del precio total
+  abonoMinimo: 30,            // S/ mínimo de abono
+  politicaCancelacion: 'Con 24 horas o más de anticipación: tu abono se guarda para tu nueva cita. Con menos de 24 horas o si no asistes: el abono no se devuelve. Si el consultorio cambia tu cita, te devolvemos todo.',
+  correoAvisos: 'ginecologodanielvillamizar@gmail.com', // a dónde llegan los avisos de citas confirmadas
 };
+
+const QR_PREDETERMINADO = '/img/pago/qr.jpg';
+
+// Abono en soles enteros: % del precio total, con un mínimo, y nunca más que el precio.
+function calcularAbono(precio, c) {
+  const pct = Number(c.abonoPorcentaje) || 0;
+  const min = Number(c.abonoMinimo) || 0;
+  if (precio == null) return min || null;
+  return Math.min(precio, Math.max(min, Math.round((precio * pct) / 100)));
+}
 
 async function leerConsultorio(db, tx) {
   const ref = db.doc('config/consultorio');
@@ -32,12 +50,29 @@ function validarConsultorio(b) {
     textoGeneral: txt(b.textoGeneral, 300),
     plazoConfirmarHoras: Number(b.plazoConfirmarHoras),
     maxPendientesPorDoc: Number(b.maxPendientesPorDoc),
+    pagoNombre: txt(b.pagoNombre, 80),
+    pagoCelular: txt(b.pagoCelular, 20).replace(/\D/g, ''),
+    abonoPorcentaje: Number(b.abonoPorcentaje),
+    abonoMinimo: Number(b.abonoMinimo),
+    politicaCancelacion: txt(b.politicaCancelacion, 500),
+    correoAvisos: txt(b.correoAvisos, 100).toLowerCase(),
   };
   if (!datos.nombre) return { error: 'Escribe el nombre del consultorio.' };
   if (!/^9\d{8}$/.test(datos.whatsapp)) return { error: 'El WhatsApp debe tener 9 dígitos y empezar con 9.' };
   if (datos.mapsUrl && !/^https:\/\//.test(datos.mapsUrl)) return { error: 'El enlace de Google Maps debe empezar con https://' };
-  if (![1, 2, 3, 4, 6, 12, 24].includes(datos.plazoConfirmarHoras)) return { error: 'Plazo para confirmar no válido.' };
+  if (![1, 2, 3, 4, 6, 12, 24].includes(datos.plazoConfirmarHoras)) return { error: 'Plazo para pagar el abono no válido.' };
   if (![1, 2, 3].includes(datos.maxPendientesPorDoc)) return { error: 'Máximo de pendientes no válido.' };
+  if (!datos.pagoNombre) return { error: 'Escribe el nombre que aparece al pagar con Yape o Plin.' };
+  if (datos.pagoCelular && !/^9\d{8}$/.test(datos.pagoCelular)) return { error: 'El número de Yape/Plin debe tener 9 dígitos y empezar con 9 (o déjalo vacío).' };
+  if (!Number.isInteger(datos.abonoPorcentaje) || datos.abonoPorcentaje < 0 || datos.abonoPorcentaje > 100) return { error: 'El % del abono debe ser un número entre 0 y 100.' };
+  if (!Number.isInteger(datos.abonoMinimo) || datos.abonoMinimo < 0 || datos.abonoMinimo > 1000) return { error: 'El abono mínimo debe ser un número de soles entre 0 y 1000.' };
+  if (!datos.politicaCancelacion) return { error: 'Escribe la regla de cancelación.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.correoAvisos)) return { error: 'Revisa el correo donde llegan los avisos.' };
+  if (b.qrPago !== undefined) {
+    if (b.qrPago === null) datos.qrPago = null;
+    else if (typeof b.qrPago === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(b.qrPago) && b.qrPago.length < 450000) datos.qrPago = b.qrPago;
+    else return { error: 'El QR no es válido o pesa demasiado.' };
+  }
   if (b.logo !== undefined) {
     if (b.logo === null) datos.logo = null;
     else if (typeof b.logo === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(b.logo) && b.logo.length < 300000) datos.logo = b.logo;
@@ -52,4 +87,10 @@ const publico = (c) => ({
   referencia: c.referencia, mapsUrl: c.mapsUrl, whatsapp: c.whatsapp, textoGeneral: c.textoGeneral,
 });
 
-module.exports = { PREDETERMINADO, leerConsultorio, validarConsultorio, publico };
+// Lo que ve la paciente para pagar.
+const pagoPublico = (c) => ({
+  qr: c.qrPago || QR_PREDETERMINADO, nombre: c.pagoNombre, celular: c.pagoCelular || '',
+  politica: c.politicaCancelacion, porcentaje: c.abonoPorcentaje,
+});
+
+module.exports = { PREDETERMINADO, leerConsultorio, validarConsultorio, publico, pagoPublico, calcularAbono };

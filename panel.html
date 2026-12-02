@@ -66,6 +66,14 @@ select{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);
 .cons label.campo{margin-top:12px}
 .logoPrev{width:64px;height:64px;border-radius:12px;background:var(--mist);display:flex;align-items:center;justify-content:center;overflow:hidden;font:600 20px Poppins,sans-serif;color:var(--blue-deep);flex-shrink:0}
 .logoPrev img{width:100%;height:100%;object-fit:contain}
+.qrPrev{width:150px;height:150px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.qrPrev img{max-width:100%;max-height:100%}
+textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);resize:vertical}
+.b-rev{background:#FDF3E1;color:#7A4F08}
+.pago{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--mist);font-size:14px}
+.pago.rev{background:#FDF3E1}
+.pago img{display:block;max-width:100%;margin-top:8px;border-radius:10px}
+.fallo{color:var(--red);font-size:13px;margin-top:6px!important}
 .btn2{border:1.5px solid var(--blue);border-radius:10px;background:#fff;padding:9px 14px;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
 [hidden]{display:none!important}
 </style>
@@ -93,7 +101,7 @@ select{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);
 
     <div id="tab-citas">
       <div id="citas"><p class="vacio">Cargando…</p></div>
-      <p class="vacio" style="margin-top:14px;font-size:13px">Se actualiza solo cada minuto. Las citas pendientes que vencen dejan la hora libre para otras pacientes.</p>
+      <p class="vacio" style="margin-top:14px;font-size:13px">Se actualiza solo cada minuto. Las citas que no pagan el abono a tiempo dejan la hora libre para otras pacientes.</p>
     </div>
 
     <form id="tab-cons" class="cons" hidden novalidate>
@@ -124,16 +132,42 @@ select{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);
         <input id="cWa" inputmode="numeric" maxlength="11">
       </section>
       <section class="card">
+        <p class="titulo">Pagos (Yape / Plin)</p>
+        <label class="campo">QR para pagar</label>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+          <div class="qrPrev"><img id="qrPrev" alt="QR actual"></div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <label class="btn2" for="qrArchivo">Cambiar QR</label>
+            <input type="file" id="qrArchivo" accept="image/*" hidden>
+            <button type="button" class="quitar" id="qrQuitar">Volver al QR original</button>
+          </div>
+        </div>
+        <p class="vacio" style="margin-top:6px;font-size:13px">Sube una foto o captura del QR nuevo (Yape o Plin). Revisa que se vea completo y nítido.</p>
+        <label class="campo" for="cPagoNombre">Nombre que aparece al pagar</label>
+        <input id="cPagoNombre" maxlength="80">
+        <label class="campo" for="cPagoCel">Número de Yape/Plin (opcional)</label>
+        <input id="cPagoCel" inputmode="numeric" maxlength="11" placeholder="Para pagar sin escanear el QR">
+        <div class="dos" style="margin-top:12px">
+          <div><label class="campo" for="cPct" style="margin-top:0">Abono (% del precio)</label><input id="cPct" inputmode="numeric" maxlength="3"></div>
+          <div><label class="campo" for="cMin" style="margin-top:0">Abono mínimo (S/)</label><input id="cMin" inputmode="numeric" maxlength="4"></div>
+        </div>
+        <p class="vacio" id="ejAbono" style="font-size:13px;background:var(--mist);border-radius:10px;padding:8px 10px"></p>
+        <label class="campo" for="cPolitica">Regla de cancelación (la ve la paciente antes de pagar)</label>
+        <textarea id="cPolitica" rows="4" maxlength="500"></textarea>
+        <label class="campo" for="cCorreoAvisos">Correo donde llegan los avisos</label>
+        <input id="cCorreoAvisos" type="email" maxlength="100">
+      </section>
+      <section class="card">
         <p class="titulo">Reglas de las reservas</p>
         <label class="campo" for="cTexto">Texto para todas las citas</label>
         <input id="cTexto" maxlength="300">
         <div class="dos" style="margin-top:12px">
-          <div><label class="campo" for="cPlazo">Plazo para confirmar</label>
+          <div><label class="campo" for="cPlazo">Plazo para pagar el abono</label>
             <select id="cPlazo"><option value="1">1 hora</option><option value="2">2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="6">6 horas</option><option value="12">12 horas</option><option value="24">24 horas</option></select></div>
           <div><label class="campo" for="cMax">Pendientes por paciente</label>
             <select id="cMax"><option value="1">Máximo 1</option><option value="2">Máximo 2</option><option value="3">Máximo 3</option></select></div>
         </div>
-        <p class="vacio" style="margin-top:8px;font-size:13px">El plazo cuenta solo horas de atención: si reservan de noche, empieza a correr cuando abre el consultorio.</p>
+        <p class="vacio" style="margin-top:8px;font-size:13px">El plazo corre desde que la paciente reserva, a cualquier hora. Si no sube su abono a tiempo, la hora queda libre.</p>
       </section>
       <button class="btn" type="submit" id="consBtn">Guardar cambios</button>
     </form>
@@ -292,8 +326,9 @@ function tarjetaCita(c, ahora) {
   const t = el('div', 'cita' + (c.estado === 'vencida' ? ' gris' : ''));
   const top = el('div', 'top');
   top.append(el('strong', null, cuando(c.inicio)));
-  const badge = c.estado === 'pendiente' ? el('span', 'badge b-pend', `Vence en ${falta(c.venceEn, ahora)}`)
-    : c.estado === 'confirmada' ? el('span', 'badge b-ok', 'Confirmada')
+  const porRevisar = c.pago && c.pago.revision === 'por-revisar';
+  const badge = c.estado === 'pendiente' ? el('span', 'badge b-pend', `Esperando abono · ${falta(c.venceEn, ahora)}`)
+    : c.estado === 'confirmada' ? el('span', 'badge ' + (porRevisar ? 'b-rev' : 'b-ok'), porRevisar ? 'Pago por revisar' : 'Confirmada')
     : el('span', 'badge b-venc', 'Vencida · hora liberada');
   top.append(badge);
   t.append(top);
@@ -312,11 +347,31 @@ function tarjetaCita(c, ahora) {
   const wa = el('a', 'wa', `${c.celular.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')} · Abrir WhatsApp`);
   wa.href = `https://wa.me/51${c.celular}`; wa.target = '_blank'; wa.rel = 'noopener';
   t.append(wa);
-  t.append(el('p', 's', `Código ${c.codigo}`));
+  t.append(el('p', 's', `Código ${c.codigo}` + (c.estado === 'pendiente' && c.abono != null ? ` · abono S/ ${c.abono}` : '')));
 
-  if (c.estado === 'confirmada') t.append(avisoConfirmacion(c));
+  if (c.pago) {
+    const pg = el('div', 'pago' + (porRevisar ? ' rev' : ''));
+    pg.append(el('strong', null, `Abono S/ ${c.pago.monto} · Op. ${c.pago.operacion}`));
+    pg.append(el('div', null, c.pago.revision === 'recibido' ? '✓ Pago recibido' : 'Revisa en tu app que llegó.'));
+    const ver = el('button', 'link', 'Ver captura'); ver.type = 'button';
+    ver.style.cssText = 'border:0;background:none;padding:0;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer;margin-top:4px';
+    ver.onclick = async () => {
+      ver.disabled = true;
+      try { const d = await api('GET', `vista=captura&id=${encodeURIComponent(c.id)}`); if (d.captura) { const i = el('img'); i.src = d.captura; i.alt = 'Captura del pago'; ver.replaceWith(i); } else ver.textContent = 'Sin captura'; }
+      catch (e) { aviso(e.message, 'err'); ver.disabled = false; }
+    };
+    pg.append(ver);
+    if (porRevisar) {
+      const acc2 = el('div', 'acciones');
+      acc2.append(boton('si', '✓ Pago recibido', () => revisarPago(c, 'recibido')), boton('no', '✗ No llegó', () => revisarPago(c, 'no-llego'), true));
+      pg.append(acc2);
+    }
+    t.append(pg);
+  }
+  if (c.avisos && c.avisos.errores && c.avisos.errores.length) t.append(el('p', 'fallo', '⚠ ' + c.avisos.errores.join(' · ')));
+  if (c.estado === 'confirmada' && !(c.avisos && c.avisos.correoPaciente)) t.append(avisoConfirmacion(c));
   const acc = el('div', 'acciones');
-  if (c.estado !== 'confirmada') acc.append(boton('si', c.estado === 'vencida' ? 'Confirmar igual' : 'Confirmar', () => accion('confirmar', c)));
+  if (c.estado !== 'confirmada') acc.append(boton('si', c.estado === 'vencida' ? 'Confirmar igual' : 'Confirmar sin abono', () => accion('confirmar', c), true));
   acc.append(boton('no', 'Cancelar', () => accion('cancelar', c), true));
   t.append(acc);
   t.dataset.id = c.id;
@@ -372,10 +427,17 @@ function boton(cls, txt, fn, confirmar) {
   };
   return b;
 }
+async function revisarPago(c, revision) {
+  try {
+    await api('POST', { accion: 'pago', id: c.id, revision });
+    aviso(revision === 'recibido' ? `Pago de ${c.nombre.split(' ')[0]} marcado como recibido.` : `Cita de ${c.nombre.split(' ')[0]} cancelada: la hora quedó libre${c.correo ? ' y le avisamos por correo' : '. Avísale por WhatsApp'}.`, 'ok');
+    await cargarCitas();
+  } catch (e) { aviso(e.message, 'err'); }
+}
 async function accion(tipo, c) {
   try {
     await api('POST', { accion: tipo, id: c.id });
-    aviso(tipo === 'confirmar' ? `Cita de ${c.nombre.split(' ')[0]} confirmada. Ahora toca "Enviar confirmación por WhatsApp".` : 'Cita cancelada. La hora quedó libre.', 'ok');
+    aviso(tipo === 'confirmar' ? `Cita de ${c.nombre.split(' ')[0]} confirmada y agregada a tu Google Calendar.${c.correo ? ' Le enviamos la confirmación por correo.' : ' Ahora toca "Enviar confirmación por WhatsApp".'}` : 'Cita cancelada. La hora quedó libre.', 'ok');
     await cargarCitas();
     const card = tipo === 'confirmar' && document.querySelector(`.cita[data-id="${c.id}"]`);
     if (card) { card.scrollIntoView({ block: 'center', behavior: 'smooth' }); card.classList.add('resalta'); }
@@ -385,22 +447,24 @@ async function accion(tipo, c) {
 async function cargarCitas() {
   const d = await api('GET', 'vista=citas');
   cons = d.consultorio || {};
+  const revisar = (c) => c.estado === 'confirmada' && c.pago && c.pago.revision === 'por-revisar';
   const grupos = [
-    ['Por confirmar', d.citas.filter((c) => c.estado === 'pendiente')],
-    ['Confirmadas', d.citas.filter((c) => c.estado === 'confirmada')],
+    ['Pagos por revisar', d.citas.filter(revisar)],
+    ['Esperando abono', d.citas.filter((c) => c.estado === 'pendiente')],
+    ['Confirmadas', d.citas.filter((c) => c.estado === 'confirmada' && !revisar(c))],
     ['Vencidas (hora liberada)', d.citas.filter((c) => c.estado === 'vencida')],
   ];
   const partes = [];
   for (const [titulo, lista] of grupos) {
-    if (!lista.length && titulo !== 'Por confirmar') continue;
+    if (!lista.length && titulo !== 'Pagos por revisar') continue;
     partes.push(el('p', 'grupo', `${titulo} (${lista.length})`));
-    if (!lista.length) partes.push(el('p', 'vacio', 'No hay citas por confirmar.'));
+    if (!lista.length) partes.push(el('p', 'vacio', 'No hay pagos por revisar.'));
     lista.forEach((c) => partes.push(tarjetaCita(c, d.ahora)));
   }
   partes[0].style.marginTop = '0';
   $('citas').replaceChildren(...partes);
   const n = grupos[0][1].length;
-  document.querySelector('[data-tab=citas]').textContent = n ? `Citas (${n} por confirmar)` : 'Citas';
+  document.querySelector('[data-tab=citas]').textContent = n ? `Citas (${n} por revisar)` : 'Citas';
   document.title = n ? `(${n}) Panel · Citas` : 'Panel · Citas';
 }
 
@@ -419,7 +483,41 @@ async function cargarConsultorio() {
   $('cPlazo').value = String(c.plazoConfirmarHoras); $('cMax').value = String(c.maxPendientesPorDoc);
   logoNuevo = undefined;
   pintarLogo(c.logo, c.nombre);
+  $('cPagoNombre').value = c.pagoNombre || ''; $('cPagoCel').value = c.pagoCelular || '';
+  $('cPct').value = c.abonoPorcentaje; $('cMin').value = c.abonoMinimo;
+  $('cPolitica').value = c.politicaCancelacion || ''; $('cCorreoAvisos').value = c.correoAvisos || '';
+  qrNuevo = undefined; $('qrPrev').src = c.qrPago || '/img/pago/qr.jpg';
+  ejemploAbono();
 }
+// Pagos: QR y ejemplo del abono
+let qrNuevo; // undefined = sin cambios, null = volver al original, 'data:…' = nuevo
+function ejemploAbono() {
+  const pct = Number($('cPct').value) || 0, min = Number($('cMin').value) || 0;
+  const ab = (p) => Math.min(p, Math.max(min, Math.round(p * pct / 100)));
+  $('ejAbono').textContent = `Ejemplo: servicio de S/ 150 → abono S/ ${ab(150)}. Servicio de S/ 50 → abono S/ ${ab(50)}.`;
+}
+$('cPct').oninput = $('cMin').oninput = ejemploAbono;
+$('qrArchivo').onchange = () => {
+  const f = $('qrArchivo').files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    // Se reduce sin perder nitidez: el QR debe poder escanearse.
+    const lado = 900, k = Math.min(1, lado / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    let url = cv.toDataURL('image/jpeg', 0.9);
+    if (url.length > 440000) url = cv.toDataURL('image/jpeg', 0.75);
+    URL.revokeObjectURL(img.src);
+    if (url.length > 440000) return aviso('El QR es muy pesado incluso reducido. Prueba con una captura más pequeña.', 'err');
+    qrNuevo = url; $('qrPrev').src = url;
+    aviso('QR listo. Revisa que se vea bien y toca "Guardar cambios".', 'ok');
+  };
+  img.onerror = () => aviso('No se pudo leer esa imagen.', 'err');
+  img.src = URL.createObjectURL(f);
+};
+$('qrQuitar').onclick = () => { qrNuevo = null; $('qrPrev').src = '/img/pago/qr.jpg'; aviso('Toca "Guardar cambios" para volver al QR original.', 'ok'); };
 $('logoArchivo').onchange = () => {
   const f = $('logoArchivo').files[0];
   if (!f) return;
@@ -447,9 +545,12 @@ $('tab-cons').onsubmit = async (ev) => {
     nombre: $('cNombre').value, subtitulo: $('cSub').value, direccion: $('cDir').value, referencia: $('cRef').value,
     mapsUrl: $('cMaps').value, whatsapp: $('cWa').value, textoGeneral: $('cTexto').value,
     plazoConfirmarHoras: Number($('cPlazo').value), maxPendientesPorDoc: Number($('cMax').value),
+    pagoNombre: $('cPagoNombre').value, pagoCelular: $('cPagoCel').value, abonoPorcentaje: Number($('cPct').value),
+    abonoMinimo: Number($('cMin').value), politicaCancelacion: $('cPolitica').value, correoAvisos: $('cCorreoAvisos').value,
   };
   if (logoNuevo !== undefined) datos.logo = logoNuevo;
-  try { await api('POST', { accion: 'consultorio', datos }); aviso('Guardado. Tus pacientes lo verán en 1 minuto.', 'ok'); logoNuevo = undefined; }
+  if (qrNuevo !== undefined) datos.qrPago = qrNuevo;
+  try { await api('POST', { accion: 'consultorio', datos }); aviso('Guardado. Tus pacientes lo verán en 1 minuto.', 'ok'); logoNuevo = undefined; qrNuevo = undefined; }
   catch (e) { aviso(e.message, 'err'); }
   $('consBtn').disabled = false;
 };

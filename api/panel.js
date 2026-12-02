@@ -1,7 +1,9 @@
 // /api/panel — citas, días bloqueados y datos del consultorio. Protegido con la clave ADMIN_CLAVE de Vercel.
 // GET  ?vista=citas                 → citas de hoy en adelante
 // GET  ?vista=consultorio           → datos del consultorio
+// GET  ?vista=captura&id=…         → captura del abono de una cita
 // POST {accion:'confirmar'|'cancelar'|'avisada', id}
+// POST {accion:'pago', id, revision:'recibido'|'no-llego'}
 // POST {accion:'consultorio', datos}
 // GET  ?mes=AAAA-MM                 → feriados del mes (con su estado) + bloqueos vigentes
 // POST {accion:'bloquear', desde, hasta, motivo}
@@ -15,6 +17,7 @@ const { feriadosDelMes, feriadosDelAnio } = require('./_lib/feriados');
 const { cargarOcupados } = require('./_lib/ocupacion');
 const { leerConsultorio, validarConsultorio } = require('./_lib/consultorio');
 const { edadEn } = require('./_lib/paciente');
+const { alConfirmar, alPagoRecibido, alCancelar } = require('./_lib/confirmacion');
 
 function claveValida(req) {
   const esperada = process.env.ADMIN_CLAVE || '';
@@ -47,6 +50,12 @@ module.exports = async (req, res) => {
   try {
     if (req.method === 'GET' && req.query.vista === 'citas') return res.status(200).json({ ok: true, ...(await listarCitas(db)) });
     if (req.method === 'GET' && req.query.vista === 'consultorio') return res.status(200).json({ ok: true, consultorio: await leerConsultorio(db) });
+    if (req.method === 'GET' && req.query.vista === 'captura') {
+      const id = String(req.query.id || '');
+      if (!id || id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
+      const snap = await db.doc(`pagos/${id}`).get();
+      return res.status(200).json({ ok: true, captura: snap.exists ? snap.data().captura : null });
+    }
 
     if (req.method === 'GET') {
       const hoy = agenda.fechaLima(Date.now());
@@ -102,7 +111,26 @@ module.exports = async (req, res) => {
     if (body.accion === 'confirmar' || body.accion === 'cancelar') {
       if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
       const r = await cambiarCita(db, body.id, body.accion);
-      return res.status(r.error ? 409 : 200).json(r.error ? { ok: false, error: r.error } : { ok: true });
+      if (r.error) return res.status(409).json({ ok: false, error: r.error });
+      // Calendario y correo a la paciente (si algo falla, la cita igual queda como se pidió)
+      if (r.cambio && body.accion === 'confirmar') await alConfirmar(db, body.id, { conPago: false, req }).catch((e) => console.error(e));
+      if (r.cambio && body.accion === 'cancelar') await alCancelar(db, body.id).catch((e) => console.error(e));
+      return res.status(200).json({ ok: true });
+    }
+
+    if (body.accion === 'pago') {
+      if (!body.id || typeof body.id !== 'string' || body.id.includes('/') || !['recibido', 'no-llego'].includes(body.revision)) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
+      const ref = db.doc(`citas/${body.id}`);
+      const snap = await ref.get();
+      if (!snap.exists || !snap.data().pago) return res.status(404).json({ ok: false, error: 'Esta cita no tiene abono.' });
+      if (body.revision === 'recibido') {
+        await ref.update({ 'pago.revision': 'recibido', 'pago.revisadoEn': ahora });
+        await alPagoRecibido(db, body.id).catch(() => {});
+      } else if (snap.data().estado !== 'cancelada') {
+        await ref.update({ estado: 'cancelada', canceladaEn: ahora, motivoCancelacion: 'pago-no-llego', 'pago.revision': 'no-llego', 'pago.revisadoEn': ahora });
+        await alCancelar(db, body.id, { pagoNoLlego: true }).catch(() => {});
+      }
+      return res.status(200).json({ ok: true });
     }
 
     if (body.accion === 'consultorio') {
@@ -156,6 +184,10 @@ async function listarCitas(db) {
       nombres: p.nombres || '',
       indicaciones: indicaciones[c.servicioId] || [],
       avisadaEn: c.avisadaEn ? c.avisadaEn.toMillis() : null,
+      abono: c.abono == null ? null : c.abono,
+      pago: c.pago ? { monto: c.pago.monto, operacion: c.pago.operacion, revision: c.pago.revision, subidoEn: c.pago.subidoEn ? c.pago.subidoEn.toMillis() : null } : null,
+      correo: p.correo || null,
+      avisos: c.avisos ? { calendario: !!c.avisos.calendario, correoDoctor: !!c.avisos.correoDoctor, correoPaciente: !!c.avisos.correoPaciente, errores: c.avisos.errores || [] } : null,
     });
   });
   const { nombre, direccion, referencia, mapsUrl, whatsapp, textoGeneral } = consultorio;
@@ -173,8 +205,8 @@ async function cambiarCita(db, id, accion) {
     const marca = admin.firestore.FieldValue.serverTimestamp();
     if (accion === 'cancelar') {
       if (c.estado === 'cancelada') return {};
-      tx.update(ref, { estado: 'cancelada', canceladaEn: marca });
-      return {};
+      tx.update(ref, { estado: 'cancelada', canceladaEn: marca, motivoCancelacion: 'panel' });
+      return { cambio: true };
     }
     if (c.estado === 'confirmada') return {};
     if (c.estado !== 'pendiente') return { error: 'Esta cita no está pendiente.' };
@@ -185,7 +217,7 @@ async function cambiarCita(db, id, accion) {
     const ini = c.inicio.toMillis(), fin = c.fin.toMillis();
     if (ocupados.some((o) => ini < o.fin && fin > o.inicio)) return { error: 'Esa hora ya está ocupada por otra cita o un bloqueo. Reprográmala con la paciente.' };
     tx.set(candado, { actualizadoEn: marca });
-    tx.update(ref, { estado: 'confirmada', confirmadaEn: marca });
-    return {};
+    tx.update(ref, { estado: 'confirmada', confirmadaEn: marca, confirmadaPor: 'panel' });
+    return { cambio: true };
   });
 }

@@ -1,16 +1,22 @@
 // GET /api/salud — comprueba que Vercel llega a Firebase y qué hay cargado.
 // No devuelve datos de pacientes.
 const { getDb } = require('./_lib/firebase');
+const { leerConsultorio } = require('./_lib/consultorio');
+const cal = require('./_lib/calendario');
+const correo = require('./_lib/correo');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const db = getDb();
-    const [centro, servicios, profesionales] = await Promise.all([
+    const [centro, servicios, profesionales, consultorio] = await Promise.all([
       db.doc('config/centro').get(),
       db.collection('servicios').count().get(),
       db.collection('profesionales').count().get(),
+      leerConsultorio(db),
     ]);
+    const calId = cal.calendarioId(consultorio.correoAvisos);
+    const calendario = await cal.probar(calId);
     res.status(200).json({
       ok: true,
       firebase: 'conectado',
@@ -18,6 +24,10 @@ module.exports = async (req, res) => {
       centro: centro.exists ? centro.data().nombre : null,
       servicios: servicios.data().count,
       profesionales: profesionales.data().count,
+      correo: correo.configurado() ? 'configurado' : 'falta GMAIL_USUARIO y GMAIL_CLAVE_APP',
+      calendario: calendario.ok ? 'conectado' : calendario.error,
+      calendarioId: calId,
+      ...(calendario.ok ? {} : { compartirCon: calendario.cuentaServicio }),
       hora: new Date().toISOString(),
     });
   } catch (e) {

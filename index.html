@@ -97,6 +97,21 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
 .fila span:first-child{color:var(--soft)}
 .fila span:last-child{font-weight:700;text-align:right}
 .dudas{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;border:1.5px solid var(--wa);border-radius:12px;padding:11px;background:#fff;color:var(--wa);font:700 15px Mulish,sans-serif;text-decoration:none}
+.titulo2{font:600 22px/1.25 Poppins,sans-serif;margin:0 0 12px}
+.monto{background:var(--blue-deep);color:#fff;border-radius:16px;padding:14px 16px;text-align:center;margin-bottom:14px}
+.monto span{display:block;font-size:14px;opacity:.9}
+.monto b{display:block;font:700 42px/1.15 Poppins,sans-serif}
+.monto small{display:block;font-size:13px;opacity:.92}
+.qrcard{text-align:center}
+.qrcard img{display:block;width:100%;max-width:280px;margin:0 auto;border-radius:10px}
+.btn2{display:inline-block;margin-top:12px;border:1.5px solid var(--blue);border-radius:12px;background:#fff;padding:11px 16px;font:700 15px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer;text-decoration:none;text-align:center}
+.btn2.ancho{display:block;margin-top:0}
+.pasosPago{margin:0;padding-left:20px;font-size:15px}
+.pasosPago li{margin-top:6px}
+.subir{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:200px;border:2px dashed var(--blue);border-radius:16px;background:#fff;text-align:center;padding:16px;cursor:pointer}
+.subir span{font:600 17px Poppins,sans-serif;color:var(--blue-deep)}
+.subir small{font-size:13px;color:var(--soft)}
+.subir img{max-width:100%;max-height:320px;border-radius:10px}
 .trampa{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 [hidden]{display:none!important}
 </style>
@@ -112,6 +127,7 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
     <div data-p="1"><i></i><span>1 Servicio</span></div>
     <div data-p="2"><i></i><span>2 Fecha y hora</span></div>
     <div data-p="3"><i></i><span>3 Tus datos</span></div>
+    <div data-p="4"><i></i><span>4 Abono</span></div>
   </div>
 
   <div class="error" id="error" role="alert" hidden></div>
@@ -245,36 +261,96 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
     </section>
     <label class="check" style="align-items:flex-start;font-size:14px;margin:0 0 14px"><input type="checkbox" id="acepto3"> <span>Acepto que el consultorio guarde mis datos para gestionar mi cita y mi atención.</span></label>
     <button type="submit" class="btn" id="btnNueva">Reservar mi cita</button>
-    <p class="ayuda" style="text-align:center">Tu cita quedará pendiente hasta que el consultorio la confirme.</p>
+    <p class="ayuda" style="text-align:center">En el siguiente paso pagas un abono con Yape o Plin para confirmar tu cita.</p>
   </form>
 
-  <!-- 4. Listo -->
-  <div data-vista="listo" hidden>
+  <!-- 4. Abono -->
+  <div data-vista="pago" hidden>
+    <h2 class="titulo2">Paga tu abono para confirmar tu cita</h2>
+    <div class="caja" id="pResumen"></div>
+    <div class="monto"><span>Monto a pagar ahora</span><b id="pMonto"></b><small id="pResto"></small></div>
+    <section class="card qrcard">
+      <p class="paso" style="margin-bottom:6px">Paga con Yape o Plin</p>
+      <img id="pQr" alt="Código QR para pagar con Yape o Plin">
+      <p style="margin:8px 0 0;font-size:14px">Aparecerá el nombre:<br><strong id="pNombre"></strong></p>
+      <a class="btn2" id="pGuardar" download="qr-pago.jpg">Guardar QR en mi celular</a>
+      <p id="pCelBox" style="margin:12px 0 0;font-size:14px" hidden>o paga al número <strong id="pCel"></strong> <button type="button" class="link" id="pCopiar" style="font-size:14px">Copiar</button></p>
+    </section>
+    <section class="card">
+      <p class="paso">Cómo pagar</p>
+      <ol class="pasosPago">
+        <li>Abre Yape o Plin y escanea el QR. <span style="color:var(--soft)">¿Estás en tu celular? Toca "Guardar QR" y en Yape o Plin elige el QR desde tu galería<span id="pPorNumero" hidden>, o paga al número</span>.</span></li>
+        <li>Paga exactamente <strong id="pMonto2"></strong>.</li>
+        <li>Toma una captura de la constancia y súbela aquí.</li>
+      </ol>
+    </section>
+    <div class="nota warn" id="pVence" style="margin:0 0 14px"></div>
+    <section class="card">
+      <strong>Si necesitas cancelar</strong>
+      <p style="margin:4px 0 0;font-size:14px;color:var(--soft)" id="pPolitica"></p>
+      <label class="check"><input type="checkbox" id="pAcepto"> <strong>Entiendo y acepto</strong></label>
+    </section>
+    <button type="button" class="btn" id="pYaPague">Ya pagué · subir comprobante</button>
+    <a class="dudas" id="pWa" target="_blank" rel="noopener">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+      ¿Tienes dudas? Escríbenos
+    </a>
+  </div>
+
+  <!-- 5. Subir captura -->
+  <form data-vista="subir" id="formSubir" hidden novalidate>
+    <button type="button" class="volver" id="sVolver">← Volver al QR</button>
+    <h2 class="titulo2">Sube la captura de tu pago</h2>
+    <p class="info" id="sInfo" style="margin:-6px 0 14px"></p>
+    <label class="subir" for="sArchivo" id="sZona">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#3B7A91" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>
+      <span id="sTxt">Toca aquí para elegir la captura</span>
+      <small id="sSub">Desde tu galería de fotos</small>
+      <img id="sPrev" alt="Tu captura" hidden>
+    </label>
+    <input type="file" id="sArchivo" accept="image/*" hidden>
+    <label class="lbl" for="sOp">Número de operación</label>
+    <input class="inp" id="sOp" inputmode="numeric" maxlength="20" placeholder="Ej. 12345678" autocomplete="off">
+    <p class="ayuda">Aparece en la constancia de Yape o Plin, cerca del monto.</p>
+    <label class="lbl" for="sCorreo">Tu correo <span style="font-weight:400;color:var(--soft)">(recomendado)</span></label>
+    <input class="inp" id="sCorreo" type="email" autocomplete="email" maxlength="100" placeholder="tucorreo@gmail.com">
+    <p class="ayuda">Para enviarte la confirmación y las indicaciones.</p>
+    <button type="submit" class="btn" id="sBtn" style="margin-top:18px">Enviar y confirmar mi cita</button>
+    <p class="ayuda" style="text-align:center">El consultorio revisará tu pago. Si no llega, te avisaremos.</p>
+  </form>
+
+  <!-- 6. Confirmada -->
+  <div data-vista="confirmada" hidden>
     <div style="text-align:center;margin-bottom:14px">
-      <div class="ok-icono"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#22573F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-      <h2 style="margin:0;font:600 21px/1.3 Poppins,sans-serif" id="lHola"></h2>
-      <p style="margin:4px 0 0;color:var(--soft)">Tu cita quedó registrada.</p>
-      <span class="pill">Pendiente de confirmación</span>
+      <div class="ok-icono" style="background:var(--blue-deep)"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h2 style="margin:0;font:600 22px/1.3 Poppins,sans-serif">¡Tu cita está confirmada!</h2>
+      <p style="margin:4px 0 0;color:var(--soft)" id="cTexto"></p>
     </div>
     <section class="card">
       <p class="paso" style="margin-bottom:8px">Tu cita</p>
-      <div id="lFilas"></div>
+      <div id="cFilas"></div>
     </section>
-    <section class="card">
-      <p style="margin:0 0 4px;font:600 16px/1.3 Poppins,sans-serif">¿Qué sigue?</p>
-      <p style="margin:0;font-size:14px;color:var(--soft)">El consultorio revisará tu reserva y te enviará la <strong style="color:var(--ink)" id="lCel"></strong>.</p>
-      <p style="margin:8px 0 0;font-size:14px;color:var(--warn);font-weight:700" id="lVence"></p>
-      <a class="dudas" id="lWa" target="_blank" rel="noopener">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
-        ¿Tienes dudas? Escríbenos
-      </a>
+    <a class="btn" id="cCal" target="_blank" rel="noopener" style="margin-bottom:10px">Guardar en mi calendario</a>
+    <a class="btn2 ancho" id="cMaps" target="_blank" rel="noopener" hidden>Cómo llegar (Google Maps)</a>
+    <section class="card" style="margin-top:14px">
+      <p class="paso">Para tu cita</p>
+      <ul class="ind" id="cInd"></ul>
     </section>
-    <section class="card">
-      <p class="paso">Indicaciones</p>
-      <ul class="ind" id="lInd"></ul>
+    <a class="dudas" id="cWa" target="_blank" rel="noopener">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+      ¿Tienes dudas o necesitas un cambio? Escríbenos
+    </a>
+    <p style="text-align:center;margin-top:16px"><button type="button" class="link otraCita">Reservar otra cita</button></p>
+  </div>
+
+  <!-- 7. Vencida o cancelada -->
+  <div data-vista="aviso" hidden>
+    <section class="card" style="text-align:center">
+      <h2 style="margin:0 0 6px;font:600 20px/1.3 Poppins,sans-serif" id="aTitulo"></h2>
+      <p style="margin:0;color:var(--soft)" id="aTexto"></p>
     </section>
-    <p class="ayuda" style="text-align:center" id="lPie"></p>
-    <p style="text-align:center;margin-top:16px"><button type="button" class="link" id="otraCita">Reservar otra cita</button></p>
+    <button type="button" class="btn otraCita">Reservar una cita</button>
+    <a class="dudas" id="aWa" target="_blank" rel="noopener">Escríbenos por WhatsApp</a>
   </div>
 </main>
 
@@ -293,6 +369,7 @@ const DIA_MS = 86400000;
 let consultorio = {}, servicios = [], categorias = [];
 let actual = null, fechaSel = null, horaSel = null, aproxActivo = false, verCalendario = false;
 let ident = null; // { tipoDoc, numDoc, fechaNacimiento, registrada, nombre, celularFin }
+let citaPago = null, pagoInfo = {}, captura = null; // cita reservada (abono) y captura elegida
 
 // ---------- Fechas (hora de Lima) ----------
 const hoyLima = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
@@ -317,7 +394,7 @@ function venceTexto(ms) {
 const semTxt = (dias) => `${Math.floor(dias / 7)} semana${Math.floor(dias / 7) === 1 ? '' : 's'}` + (dias % 7 ? ` y ${dias % 7} día${dias % 7 === 1 ? '' : 's'}` : '');
 
 // ---------- Navegación entre pantallas ----------
-const PASO = { cats: 1, servs: 1, agenda: 1, ident: 3, reconocida: 3, nueva: 3, listo: 0 };
+const PASO = { cats: 1, servs: 1, agenda: 1, ident: 3, reconocida: 3, nueva: 3, pago: 4, subir: 4, confirmada: 0, aviso: 0 };
 let vistaActual = 'cats';
 function mostrar(v, sinHistorial) {
   vistaActual = v;
@@ -333,8 +410,9 @@ function mostrar(v, sinHistorial) {
 }
 window.addEventListener('popstate', (e) => {
   let v = (e.state && e.state.v) || 'cats';
-  if (vistaActual === 'listo') v = 'listo';             // tras reservar, "atrás" no vuelve al formulario
-  else if (v === 'listo') v = 'cats';
+  // Tras reservar, "atrás" no vuelve al formulario: solo se puede ir del comprobante al QR.
+  if (citaPago) { if (!(v === 'pago' && vistaActual === 'subir' && citaPago.estado === 'pendiente')) v = vistaActual; }
+  else if (['pago', 'subir', 'confirmada', 'aviso'].includes(v)) v = 'cats';
   if ((v === 'reconocida' || v === 'nueva') && !ident) v = 'ident';
   if (v !== 'cats' && v !== 'servs' && !actual) v = 'cats';
   mostrar(v, true);
@@ -607,7 +685,7 @@ async function reservar(boton, paciente, acepto) {
     });
     ident.nombre = ident.nombre || d.cita.nombre;
     if (paciente.celular) ident.celularFin = paciente.celular.slice(-3);
-    pintarListo(d.cita, d.consultorio);
+    mostrarCita({ ...d.cita, estado: 'pendiente' }, d.pago, d.consultorio);
   } catch (e) {
     if (e.codigo === 'HORA_TOMADA') { mostrar('agenda'); cargarDisponibilidad(fechaSel); mostrarError(e.message); }
     else mostrarError(e.message, e.codigo === 'LIMITE');
@@ -633,44 +711,150 @@ $('formNueva').onsubmit = (ev) => {
   reservar($('btnNueva'), { nombres, apellidos, celular, correo }, $('acepto3').checked);
 };
 
-// ---------- 4. Listo ----------
-function pintarListo(c, cons) {
-  consultorio = cons || consultorio;
-  $('lHola').textContent = `¡Listo, ${c.nombre}!`;
-  const filas = [
+// ---------- 4. Abono y confirmación ----------
+const fmtCel = (n) => String(n || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+const lugarTxt = () => consultorio.direccion ? consultorio.direccion + (consultorio.referencia ? ` (${consultorio.referencia})` : '') : '';
+const filasHtml = (pares) => pares.filter(Boolean).map(([k, v]) => { const f = el('div', 'fila'); f.append(el('span', null, k), el('span', null, v)); return f; });
+
+function mostrarCita(c, pago, cons) {
+  if (cons) { consultorio = cons; pintarConsultorio(); }
+  if (pago) pagoInfo = pago;
+  citaPago = c;
+  if (c.token) history.replaceState({ v: vistaActual }, '', '?c=' + c.token);
+  if (c.estado === 'confirmada') return pintarConfirmada(c);
+  if (c.estado === 'pendiente') return pintarPago(c);
+  pintarAviso(c);
+}
+
+function pintarPago(c) {
+  const r = el('div');
+  r.append(el('p', 'snombre', c.servicio + (c.conConsulta ? ' + consulta' : '')));
+  const p = el('p'); p.append(`${cap(fechaLarga(c.fecha))} · `, el('strong', null, hora12(c.hora))); r.append(p);
+  r.append(el('p', 'info', `Código ${c.codigo}`));
+  $('pResumen').replaceChildren(r);
+  $('pMonto').textContent = sol(c.abono);
+  $('pMonto2').textContent = sol(c.abono);
+  $('pResto').textContent = c.precio != null
+    ? (c.precio > c.abono ? `Total ${sol(c.precio)} · el resto (${sol(c.precio - c.abono)}) lo pagas el día de tu cita` : 'Es el total de tu cita')
+    : 'El resto lo pagas el día de tu cita';
+  $('pQr').src = pagoInfo.qr; $('pGuardar').href = pagoInfo.qr;
+  $('pNombre').textContent = pagoInfo.nombre || '';
+  $('pCelBox').hidden = $('pPorNumero').hidden = !pagoInfo.celular;
+  $('pCel').textContent = fmtCel(pagoInfo.celular);
+  $('pVence').replaceChildren(el('strong', null, `Te guardamos la hora ${venceTexto(c.venceEn)}`.replace(/\.?$/, '.')), document.createTextNode('Si no subes tu abono a tiempo, la cita se cancela y la hora queda libre.'));
+  $('pPolitica').textContent = pagoInfo.politica || '';
+  $('pWa').href = waLink(`Hola, tengo una consulta sobre el abono de mi cita ${c.codigo} (${c.servicio}, ${fechaLarga(c.fecha)} a las ${hora12(c.hora)}).`);
+  $('sInfo').textContent = `Abono de ${sol(c.abono)} · ${c.servicio} · ${cap(fechaLarga(c.fecha))}, ${hora12(c.hora)}`;
+  if (c.correo && !$('sCorreo').value) $('sCorreo').value = c.correo;
+  mostrar('pago');
+}
+
+$('pCopiar').onclick = async () => {
+  try { await navigator.clipboard.writeText(pagoInfo.celular); $('pCopiar').textContent = '¡Copiado!'; } catch { $('pCopiar').textContent = fmtCel(pagoInfo.celular); }
+  setTimeout(() => { $('pCopiar').textContent = 'Copiar'; }, 2000);
+};
+$('pYaPague').onclick = () => {
+  if (!$('pAcepto').checked) return mostrarError('Marca la casilla "Entiendo y acepto" la regla de cancelación.');
+  mostrar('subir');
+};
+$('sVolver').onclick = () => mostrar('pago');
+
+// La captura se achica en el celular antes de enviarla (sube rápido aunque la señal sea débil).
+function reducir(img, lado, calidad) {
+  const k = Math.min(1, lado / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', calidad);
+}
+$('sArchivo').onchange = () => {
+  const f = $('sArchivo').files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    let url = reducir(img, 1400, 0.8);
+    if (url.length > 850000) url = reducir(img, 1000, 0.65);
+    URL.revokeObjectURL(img.src);
+    if (url.length > 850000) return mostrarError('No se pudo usar esa imagen. Prueba con otra captura.');
+    captura = url;
+    $('sPrev').src = url; $('sPrev').hidden = false;
+    $('sTxt').textContent = '✓ Captura lista'; $('sSub').textContent = 'Toca para cambiarla';
+    $('error').hidden = true;
+  };
+  img.onerror = () => mostrarError('No se pudo abrir esa imagen. Elige una foto o captura de pantalla.');
+  img.src = URL.createObjectURL(f);
+};
+
+$('formSubir').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const operacion = $('sOp').value.replace(/\D/g, ''), correo = $('sCorreo').value.trim();
+  if (!captura) return mostrarError('Toca el recuadro y elige la captura de tu pago.');
+  if (operacion.length < 4) return mostrarError('Escribe el número de operación que aparece en tu constancia (solo números).');
+  if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) return mostrarError('Revisa tu correo (o déjalo vacío).');
+  const b = $('sBtn'); b.disabled = true; b.textContent = 'Enviando…';
+  try {
+    const d = await api('/api/abono', { t: citaPago.token, captura, operacion, correo, acepto: true });
+    mostrarCita({ ...d.cita, token: citaPago.token }, null, d.consultorio);
+  } catch (e) { mostrarError(e.message, e.codigo === 'VENCIDA' || e.codigo === 'OPERACION'); }
+  finally { b.disabled = false; b.textContent = 'Enviar y confirmar mi cita'; }
+};
+
+function enlaceCalendario(c) {
+  const ini = Date.parse(`${c.fecha}T${c.hora.padStart(5, '0')}:00-05:00`);
+  const dur = (c.duracionMin || 30) * 60000;
+  const f = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: `${c.servicio} · ${consultorio.nombre || 'Consultorio'}`, dates: `${f(ini)}/${f(ini + dur)}`, details: `Código ${c.codigo}. ${consultorio.textoGeneral || ''}`.trim(), location: lugarTxt(), ctz: 'America/Lima' });
+  return 'https://calendar.google.com/calendar/render?' + q;
+}
+
+function pintarConfirmada(c) {
+  $('cTexto').textContent = c.correo ? `Te enviamos la confirmación a ${c.correo}.` : `Hola ${c.nombre}, te esperamos. Toma una captura de esta pantalla.`;
+  const resto = c.precio != null ? c.precio - c.abono : null;
+  $('cFilas').replaceChildren(...filasHtml([
     ['Servicio', c.servicio + (c.conConsulta ? ' + consulta' : '')],
     ['Día', cap(fechaLarga(c.fecha))],
     ['Hora', hora12(c.hora)],
-    ['Precio', c.precio == null ? 'A consultar' : sol(c.precio)],
-  ];
-  if (c.eg) filas.push(['Semanas ese día', c.eg.aprox ? c.eg.texto : c.eg.texto.replace('+', ' + ')]);
-  filas.push(['Código', c.codigo]);
-  if (consultorio.direccion) filas.push(['Lugar', consultorio.direccion + (consultorio.referencia ? ` (${consultorio.referencia})` : '')]);
-  $('lFilas').replaceChildren(...filas.map(([k, v]) => { const f = el('div', 'fila'); f.append(el('span', null, k), el('span', null, v)); return f; }));
-  if (consultorio.mapsUrl) { const a = el('a', 'link', 'Ver ubicación en el mapa'); a.href = consultorio.mapsUrl; a.target = '_blank'; a.rel = 'noopener'; a.style.display = 'inline-block'; a.style.marginTop = '8px'; $('lFilas').append(a); }
-  $('lVence').textContent = `Te guardamos la hora ${venceTexto(c.venceEn)}.`.replace('..', '.');
-  $('lCel').textContent = `confirmación por WhatsApp al ${String(c.celular || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}`;
-  $('lWa').href = waLink(`Hola, tengo una consulta sobre mi cita ${c.codigo} (${c.servicio}, ${fechaLarga(c.fecha)} a las ${hora12(c.hora)}).`);
-  const ind = [...(c.indicaciones || [])];
+    lugarTxt() ? ['Lugar', lugarTxt()] : null,
+    c.pagado ? ['Abono pagado', sol(c.abono)] : null,
+    c.pagado && resto > 0 ? ['Pagas el día de tu cita', sol(resto)] : null,
+    ['Código', c.codigo],
+  ]));
+  $('cCal').href = enlaceCalendario(c);
+  $('cMaps').hidden = !consultorio.mapsUrl; if (consultorio.mapsUrl) $('cMaps').href = consultorio.mapsUrl;
+  const ind = [];
   if (consultorio.textoGeneral) ind.push({ titulo: 'Para todas las citas', texto: consultorio.textoGeneral });
-  $('lInd').replaceChildren(...ind.map((i) => { const li = el('li'); li.append(el('strong', null, i.titulo), document.createTextNode(i.texto)); return li; }));
-  $('lPie').textContent = `¿Necesitas cambiar o cancelar? Escríbenos al ${String(consultorio.whatsapp || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}.`;
-  mostrar('listo');
-  history.replaceState({ v: 'listo' }, '');
+  ind.push(...(c.indicaciones || []));
+  if (pagoInfo.politica) ind.push({ titulo: 'Si necesitas cancelar', texto: pagoInfo.politica });
+  $('cInd').replaceChildren(...ind.map((i) => { const li = el('li'); li.append(el('strong', null, i.titulo), document.createTextNode(i.texto)); return li; }));
+  $('cWa').href = waLink(`Hola, tengo una consulta sobre mi cita ${c.codigo} (${c.servicio}, ${fechaLarga(c.fecha)} a las ${hora12(c.hora)}).`);
+  mostrar('confirmada');
 }
 
-$('otraCita').onclick = () => {
-  actual = null; fechaSel = null; horaSel = null;
+function pintarAviso(c) {
+  const vencida = c.estado === 'vencida';
+  $('aTitulo').textContent = vencida ? 'Se venció el plazo para pagar el abono' : 'Esta cita fue cancelada';
+  $('aTexto').textContent = vencida
+    ? `No recibimos tu abono a tiempo y la hora de tu cita (${fechaLarga(c.fecha)}, ${hora12(c.hora)}) quedó libre. Puedes reservar otra.`
+    : `Tu cita del ${fechaLarga(c.fecha)} a las ${hora12(c.hora)} ya no está activa. Si crees que es un error, escríbenos.`;
+  $('aWa').href = waLink(`Hola, tengo una consulta sobre mi cita ${c.codigo}.`);
+  mostrar('aviso');
+}
+
+document.querySelectorAll('.otraCita').forEach((b) => { b.onclick = () => {
+  actual = null; fechaSel = null; horaSel = null; citaPago = null; captura = null;
+  history.replaceState({ v: 'cats' }, '', location.pathname);
   // La paciente ya quedó registrada: en la próxima reserva solo confirma su celular.
   if (ident) {
     ident.registrada = true;
     $('hola').textContent = `¡Hola de nuevo, ${ident.nombre}!`;
     $('celFin').replaceChildren('Sí, el que termina en ', el('strong', null, ident.celularFin));
   }
-  $('formRec').reset(); $('formNueva').reset(); $('nuevoCelBox').hidden = true;
+  $('formRec').reset(); $('formNueva').reset(); $('formSubir').reset(); $('nuevoCelBox').hidden = true;
+  $('sPrev').hidden = true; $('sTxt').textContent = 'Toca aquí para elegir la captura'; $('sSub').textContent = 'Desde tu galería de fotos';
+  $('pAcepto').checked = false;
   $('fum').value = ''; aproxActivo = false;
   mostrar('cats');
-};
+}; });
 
 // ---------- Arranque ----------
 function pintarConsultorio() {
@@ -728,6 +912,12 @@ $('tipoDoc').onchange();
       b.onclick = () => verServicios(c.categoria);
       return b;
     }));
+    // Volver a una cita ya reservada (para pagar el abono o ver la confirmación): /?c=<código secreto>
+    const t = new URLSearchParams(location.search).get('c');
+    if (t) {
+      try { const c = await api('/api/abono?t=' + encodeURIComponent(t)); mostrarCita({ ...c.cita, token: t }, c.pago, c.consultorio); return; }
+      catch (e) { history.replaceState({ v: 'cats' }, '', location.pathname); mostrar('cats', true); mostrarError(e.message, true); return; }
+    }
     // Enlace directo a un servicio: /?servicio=eco-morfologica-5d
     const pre = new URLSearchParams(location.search).get('servicio');
     if (pre && servicios.some((s) => s.id === pre)) elegir(pre);

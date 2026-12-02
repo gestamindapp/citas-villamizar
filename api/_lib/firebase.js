@@ -22,4 +22,4 @@ function getDb() {
   return admin.firestore();
 }
 
-module.exports = { admin, getDb };
+module.exports = { admin, getDb, leerCredenciales };

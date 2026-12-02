@@ -7,7 +7,7 @@ const { admin, getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
 const pac = require('./_lib/paciente');
 const { cargarOcupados, ts } = require('./_lib/ocupacion');
-const { leerConsultorio, publico } = require('./_lib/consultorio');
+const { leerConsultorio, publico, pagoPublico, calcularAbono } = require('./_lib/consultorio');
 
 class Aviso extends Error {
   constructor(msg, estado = 400, codigo = null) { super(msg); this.estado = estado; this.codigo = codigo; }
@@ -78,6 +78,7 @@ module.exports = async (req, res) => {
     // Documento "candado" por profesional y día: dos reservas del mismo día nunca se cruzan.
     const candado = db.doc(`turnos/${profesionalId}_${fecha}`);
     const codigo = pac.codigoCita();
+    const tokenGestion = pac.token();
 
     const resultado = await db.runTransaction(async (tx) => {
       try { return await transaccion(tx); } catch (err) { err.pacRef = pacRef; throw err; }
@@ -124,8 +125,9 @@ module.exports = async (req, res) => {
       const libre = dia.estado === 'abierto' && dia.bloques.some((bl) => bl.horas.some((h) => h.hora === agenda.aHora(agenda.aMin(hora)) && h.libre));
       if (!libre) throw new Aviso('Esa hora acaba de ser tomada. Elige otra, por favor.', 409, 'HORA_TOMADA');
 
-      const venceEn = agenda.vencimiento(ahora, consultorio.plazoConfirmarHoras, profesional.horario, inicio);
+      const venceEn = agenda.vencimiento(ahora, consultorio.plazoConfirmarHoras, inicio);
       const precio = servicio.precio == null ? null : servicio.precio + (conConsulta ? servicio.consulta.precio || 0 : 0);
+      const abono = calcularAbono(precio, consultorio);
       const marca = admin.firestore.FieldValue.serverTimestamp();
 
       tx.set(candado, { actualizadoEn: marca });
@@ -150,12 +152,13 @@ module.exports = async (req, res) => {
         eg,
         requiereFUM: !!(servicio.eg && servicio.eg.requiereFUM),
         precio,
+        abono,
         origen: 'web',
-        tokenGestion: pac.token(),
+        tokenGestion,
         gcalEventId: null,
         creadoEn: marca,
       });
-      return { nombre: datos.nombres.split(' ')[0], nombreCompleto: `${datos.nombres} ${datos.apellidos}`, celular: datos.celular, venceEn, precio };
+      return { nombre: datos.nombres.split(' ')[0], nombreCompleto: `${datos.nombres} ${datos.apellidos}`, celular: datos.celular, correo: datos.correo || null, venceEn, precio, abono };
     }
 
     res.status(200).json({
@@ -168,6 +171,9 @@ module.exports = async (req, res) => {
         hora: agenda.aHora(agenda.aMin(hora)),
         duracionMin: agenda.duracion(servicio, conConsulta),
         precio: resultado.precio,
+        abono: resultado.abono,
+        token: tokenGestion,
+        correo: resultado.correo,
         nombre: resultado.nombre,
         nombreCompleto: resultado.nombreCompleto,
         celular: resultado.celular,
@@ -177,6 +183,7 @@ module.exports = async (req, res) => {
         indicaciones: servicio.indicaciones || [],
       },
       consultorio: publico(consultorio),
+      pago: pagoPublico(consultorio),
     });
   } catch (e) {
     if (e.codigo === 'NO_COINCIDE' && e.pacRef) await pac.registrarIntentoFallido(e.pacRef).catch(() => {});

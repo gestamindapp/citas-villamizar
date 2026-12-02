@@ -1,0 +1,74 @@
+# App de citas · Resumen del Módulo 3 (Abono y confirmación automática)
+
+**Estado:** código listo el 2-dic-2026, probado con una base de datos simulada (Gmail y Google Calendar simulados). Subido a `main`. Falta la configuración del doctor (Gmail y Calendar) y la prueba real.
+
+## Qué hace
+
+**Paciente** (`/`):
+1. Reserva igual que antes (servicio → fecha y hora → datos). Ahora hay un 4.º paso: **Abono**.
+2. **Paga tu abono:** monto grande (30 % del total, mínimo S/ 30, en soles enteros), QR, nombre que aparece al pagar, botón "Guardar QR en mi celular" (para pagar desde la galería si está en el mismo celular), número de Yape/Plin si está configurado, hora límite y regla de cancelación con casilla "Entiendo y acepto".
+3. **Sube la captura:** captura (se achica en el celular) + número de operación + correo (recomendado).
+4. **¡Tu cita está confirmada!:** resumen con abono y resto, "Guardar en mi calendario" (Google Calendar), "Cómo llegar", indicaciones y regla de cancelación.
+- La dirección cambia a `/?c=<código secreto>`: si la paciente cierra y vuelve, ve su cita (para pagar, confirmada, vencida o cancelada).
+
+**Al subir el abono (automático):**
+- La cita pasa a **confirmada** con pago **por revisar**.
+- **Google Calendar:** evento amarillo con datos de la paciente, abono y n.º de operación. Pasa a verde cuando el doctor marca "Pago recibido"; se borra si se cancela.
+- **Correo al consultorio** con la captura adjunta y dos botones: "✓ Pago recibido" y "✗ No llegó · cancelar cita". Si la cita es hoy o mañana, el asunto empieza con "⚠ Cita para mañana, revisa el pago".
+- **Correo a la paciente** (si dejó correo) con la confirmación.
+- Si algo falla (Gmail o Calendar sin configurar), la cita igual queda confirmada y el error se ve en la tarjeta del panel.
+
+**Botones del correo** (`/api/pago`): abren una página que pide confirmar (los correos a veces abren enlaces solos). "No llegó" cancela, libera la hora, borra el evento y avisa a la paciente por correo. Enlaces firmados con `ADMIN_CLAVE`.
+
+**Panel:**
+- **Citas:** grupos "Pagos por revisar", "Esperando abono", "Confirmadas", "Vencidas". En cada pago: monto, n.º de operación, "Ver captura", "✓ Pago recibido" / "✗ No llegó". "Confirmar sin abono" (p. ej. pagó en efectivo) también crea el evento y manda correo a la paciente. Cancelar borra el evento.
+- **Consultorio › Pagos (Yape / Plin):** cambiar QR (sube foto o captura), nombre al pagar, número de Yape/Plin (opcional), % del abono, abono mínimo (con ejemplo en vivo), regla de cancelación, correo donde llegan los avisos.
+- "Plazo para pagar el abono" (2 h por defecto).
+
+## Reglas
+
+- **Plazo de 2 h de reloj** desde la reserva, a cualquier hora (antes contaba solo horas de atención). Con la anticipación mínima de 12 h, la hora siempre se libera al menos 10 h antes de la cita.
+- Abono = `min(precio, max(mínimo, redondeo(precio × %)))`. Servicios con precio "a consultar": el mínimo.
+- Un n.º de operación no se acepta en dos citas distintas (`operaciones/{numero}`).
+- Si la paciente sube el abono después del plazo y la hora sigue libre, se acepta; si ya la tomó otra, se le pide escribir por WhatsApp.
+- Regla de cancelación (texto editable): ≥ 24 h → el abono queda para reprogramar; < 24 h o no asiste → no se devuelve; si el consultorio cambia la cita → devolución total. La paciente la acepta antes de pagar.
+
+## Datos nuevos en Firestore
+
+- `citas/{id}`: + `abono`, `pago{monto, operacion, metodo, subidoEn, revision: por-revisar|recibido|no-llego, revisadoEn}`, `confirmadaPor` (abono|panel), `motivoCancelacion`, `avisos{calendario, correoDoctor, correoPaciente, errores[], en}`, `gcalEventId` (ya existía).
+- `pagos/{citaId}`: captura (imagen), operación, monto. Aparte para que el panel cargue rápido.
+- `operaciones/{numero}`: evita números repetidos.
+- `config/consultorio`: + `qrPago`, `pagoNombre`, `pagoCelular`, `abonoPorcentaje` (30), `abonoMinimo` (30), `politicaCancelacion`, `correoAvisos`.
+
+## Archivos
+
+| Archivo | Cambio |
+|---|---|
+| `index.html` | Pantallas de abono, subir captura, confirmada, vencida/cancelada; paso 4 |
+| `panel.html` | Pagos por revisar, ver captura, sección Pagos en Consultorio |
+| `estado.html` | Filas de Gmail y Google Calendar |
+| `api/abono.js` | Nuevo: ver cita por enlace y subir abono |
+| `api/pago.js` | Nuevo: botones del correo |
+| `api/_lib/confirmacion.js` | Nuevo: qué pasa al confirmar/cancelar |
+| `api/_lib/correo.js` | Nuevo: Gmail y plantillas |
+| `api/_lib/calendario.js` | Nuevo: Google Calendar con la cuenta de servicio |
+| `api/_lib/consultorio.js` | Campos de pago, cálculo del abono |
+| `api/_lib/agenda.js` | Plazo de reloj |
+| `api/reservar.js`, `api/panel.js`, `api/salud.js`, `api/_lib/firebase.js` | Ajustes |
+| `img/pago/qr.jpg` | QR de Plin por defecto |
+| `package.json` | + `nodemailer` |
+
+Funciones en `/api`: 9 de 12.
+
+## Configuración pendiente (la hace el doctor, una vez)
+
+1. **Gmail:** activar verificación en 2 pasos en ginecologodanielvillamizar@gmail.com → crear "Contraseña de aplicación" → en Vercel agregar `GMAIL_USUARIO` y `GMAIL_CLAVE_APP` → Redeploy.
+2. **Google Calendar:** en Google Cloud (proyecto `citas-villamizar`) activar "Google Calendar API". En Google Calendar compartir el calendario con el correo de la cuenta de servicio (`app-citas@…`, se ve en `/estado`) con permiso "Hacer cambios en los eventos".
+3. Revisar `/estado`: Correos y Google Calendar deben salir en verde.
+4. Opcional: llenar el número de Yape/Plin en Panel › Consultorio › Pagos.
+- Opcional: `GOOGLE_CALENDAR_ID` en Vercel si se quiere otro calendario que no sea el del correo de avisos.
+
+## Siguiente
+
+- Validación automática con los correos de Plin del banco (el doctor recibe un correo por cada Plin; falta saber qué banco).
+- Reprogramar desde el panel (abono a cuenta de la nueva cita).

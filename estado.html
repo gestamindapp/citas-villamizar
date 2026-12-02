@@ -30,7 +30,10 @@ li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top
     <li><span>Configuración del centro</span><span class="v" id="cfg">…</span></li>
     <li><span>Servicios cargados</span><span class="v" id="svc">…</span></li>
     <li><span>Profesionales</span><span class="v" id="pro">…</span></li>
+    <li><span>Correos (Gmail)</span><span class="v" id="mail">…</span></li>
+    <li><span>Google Calendar</span><span class="v" id="gcal">…</span></li>
   </ul>
+  <p id="compartir" style="display:none;margin:14px 0 0;font-size:14px"></p>
   <div class="err" id="err"></div>
 </main>
 <script>
@@ -45,11 +48,18 @@ fetch('/api/salud', { cache: 'no-store' })
     pon('cfg', d.sembrado ? '✓ ' + d.centro : '✗ Falta sembrar', d.sembrado);
     pon('svc', d.servicios, d.servicios > 0);
     pon('pro', d.profesionales, d.profesionales > 0);
-    $('sub').textContent = d.sembrado ? 'Todo en orden.' : 'Conectado. Falta el paso de sembrado.';
+    pon('mail', d.correo === 'configurado' ? '✓ Configurado' : '✗ Falta configurar', d.correo === 'configurado');
+    pon('gcal', d.calendario === 'conectado' ? '✓ Conectado' : '✗ Sin acceso', d.calendario === 'conectado');
+    if (d.calendario !== 'conectado') {
+      $('compartir').style.display = 'block';
+      $('compartir').textContent = `Calendario: ${d.calendario} Comparte el calendario ${d.calendarioId} con ${d.compartirCon || 'la cuenta de servicio'} ("Hacer cambios en los eventos").`;
+    }
+    const todo = d.sembrado && d.correo === 'configurado' && d.calendario === 'conectado';
+    $('sub').textContent = todo ? 'Todo en orden.' : d.sembrado ? 'Conectado. Falta terminar la configuración de abajo.' : 'Conectado. Falta el paso de sembrado.';
   })
   .catch((e) => {
     if ($('srv').textContent === '…') pon('srv', '✗ Sin respuesta', false);
-    ['fb', 'cfg', 'svc', 'pro'].forEach((id) => { if ($(id).textContent === '…') pon(id, '—', false); });
+    ['fb', 'cfg', 'svc', 'pro', 'mail', 'gcal'].forEach((id) => { if ($(id).textContent === '…') pon(id, '—', false); });
     $('sub').textContent = 'Hay un problema de conexión.';
     $('err').style.display = 'block';
     $('err').textContent = e.message;

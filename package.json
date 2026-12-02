@@ -3,8 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "description": "Agenda de citas del Consultorio Dr. Daniel Villamizar Hernández",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "dependencies": {
-    "firebase-admin": "^13.0.0"
+    "firebase-admin": "^13.0.0",
+    "nodemailer": "^7.0.13"
   }
 }
