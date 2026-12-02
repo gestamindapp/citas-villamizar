@@ -1,6 +1,6 @@
 # App de citas · Resumen del Módulo 1 (Configuración)
 
-**Estado:** código listo (1-dic-2026). Falta publicarlo y probar `/prueba` y `/panel`.
+**Estado:** ✅ terminado y publicado el 1-dic-2026. `/prueba` y `/panel` probados por el doctor en citas.danielvillamizar.com.
 
 ## Configuración aplicada
 

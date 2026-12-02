@@ -1,0 +1,32 @@
+[
+  {
+    "categoria": "Gestantes y ecografías generales",
+    "nombre": "Gestantes",
+    "imagen": "/img/categorias/gestantes.webp",
+    "orden": 1
+  },
+  {
+    "categoria": "Ecografías especializadas de gestantes",
+    "nombre": "Ecografías especializadas",
+    "imagen": "/img/categorias/ecografias-especializadas.webp",
+    "orden": 2
+  },
+  {
+    "categoria": "Ginecología",
+    "nombre": "Ginecología",
+    "imagen": "/img/categorias/ginecologia.webp",
+    "orden": 3
+  },
+  {
+    "categoria": "Fertilidad",
+    "nombre": "Fertilidad",
+    "imagen": "/img/categorias/fertilidad.webp",
+    "orden": 4
+  },
+  {
+    "categoria": "Endometriosis",
+    "nombre": "Endometriosis",
+    "imagen": "/img/categorias/endometriosis.webp",
+    "orden": 5
+  }
+]

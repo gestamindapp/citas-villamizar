@@ -43,6 +43,26 @@ select{width:100%;font:600 16px Mulish,sans-serif;color:var(--ink);padding:12px;
 .ind strong{display:block;color:var(--ink)}
 .nota{font-size:13px;color:var(--soft);margin-top:12px}
 .error{background:#FCEBEB;color:#8f2a2a;border-radius:12px;padding:12px 14px;font-size:14px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cat{display:block;width:100%;padding:0;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
+.cat img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:var(--mist)}
+.cat span{display:block;padding:9px 10px;font:600 14px/1.3 Poppins,sans-serif}
+.cat:last-child:nth-child(odd){grid-column:span 2}
+.cat:last-child:nth-child(odd) img{aspect-ratio:32/9}
+.volver{border:0;background:none;padding:0;margin:0 0 8px;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
+.serv{display:flex;gap:12px;width:100%;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+#servs .serv:first-child{border-top:0;padding-top:0}
+.thumb{width:76px;height:76px;flex-shrink:0;border-radius:12px;overflow:hidden;background:var(--mist);display:flex;align-items:center;justify-content:center;color:var(--blue-deep);font:600 24px Poppins,sans-serif}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.snombre{font:600 15px/1.3 Poppins,sans-serif;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0}
+.chip{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#f1f2f2;color:var(--soft)}
+.chip.precio{background:var(--mist);color:var(--blue-deep)}
+.resumen{font-size:14px;color:var(--soft);margin:0;line-height:1.45}
+.vermas{border:0;background:none;padding:0;font:700 13px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
+.detalle{white-space:pre-line;font-size:14px;color:var(--soft);background:var(--mist);border-radius:10px;padding:10px 12px;margin:8px 0 0}
+.elegir{margin-top:8px;font:700 14px Mulish,sans-serif;padding:8px 14px;border-radius:10px;border:0;background:var(--blue-deep);color:#fff;cursor:pointer}
+.elegido{display:flex;gap:12px;align-items:center}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -53,13 +73,34 @@ select{width:100%;font:600 16px Mulish,sans-serif;color:var(--ink);padding:12px;
 
   <div class="error" id="error" hidden></div>
 
-  <section class="card">
-    <p class="paso">1. Servicio</p>
-    <select id="servicio" aria-label="Servicio"><option>Cargando…</option></select>
-    <p class="info" id="info"></p>
-    <label class="check" id="consultaBox" hidden><input type="checkbox" id="consulta"> <span id="consultaTxt"></span></label>
+  <!-- Paso 1a: categorías -->
+  <section class="card" id="vistaCats">
+    <p class="paso">1. ¿Qué atención necesitas?</p>
+    <div class="cats" id="cats"><p class="vacio">Cargando…</p></div>
   </section>
 
+  <!-- Paso 1b: servicios de la categoría -->
+  <section class="card" id="vistaServs" hidden>
+    <button type="button" class="volver" id="volverCats">‹ Volver</button>
+    <p class="paso" id="catTitulo"></p>
+    <div id="servs"></div>
+  </section>
+
+  <!-- Servicio elegido -->
+  <section class="card" id="vistaElegido" hidden>
+    <div class="elegido">
+      <div class="thumb" id="eImg"></div>
+      <div style="min-width:0;flex:1">
+        <p class="paso" style="margin:0">1. Servicio elegido</p>
+        <div class="snombre" id="eNombre"></div>
+        <p class="info" id="info" style="margin:2px 0 0"></p>
+      </div>
+    </div>
+    <label class="check" id="consultaBox" hidden><input type="checkbox" id="consulta"> <span id="consultaTxt"></span></label>
+    <button type="button" class="volver" id="cambiar" style="margin:12px 0 0">Cambiar servicio</button>
+  </section>
+
+  <div id="pasos" hidden>
   <div class="aviso" id="aviso" hidden></div>
 
   <section class="card">
@@ -78,6 +119,7 @@ select{width:100%;font:600 16px Mulish,sans-serif;color:var(--ink);padding:12px;
     <p class="paso">Indicaciones</p>
     <ul class="ind" id="ind"></ul>
   </section>
+  </div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -101,8 +143,63 @@ function hora12(hhmm) { // '17:00' → '5:00 p.m.'
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`;
 }
 
+let categorias = [];
+
+function chips(s) {
+  const c = el('div', 'chips');
+  c.append(el('span', 'chip precio', s.precio == null ? 'Precio a consultar' : sol(s.precio)), el('span', 'chip', `${s.duracionMin} min`));
+  if (s.eg && s.eg.rangos) c.append(el('span', 'chip', s.eg.rangos.map(([a, b]) => `sem. ${a}–${b}+6`).join(' y ')));
+  return c;
+}
+function miniatura(s, cls) {
+  const t = el('div', cls || 'thumb');
+  if (s.imagen) { const i = el('img'); i.src = s.imagen; i.alt = ''; i.loading = 'lazy'; t.append(i); }
+  else t.textContent = s.nombre[0];
+  return t;
+}
+
+function verCategorias() {
+  $('vistaCats').hidden = false; $('vistaServs').hidden = true; $('vistaElegido').hidden = true; $('pasos').hidden = true;
+  history.replaceState(null, '', location.pathname);
+}
+
+function verServicios(cat) {
+  const c = categorias.find((x) => x.categoria === cat);
+  $('catTitulo').textContent = c ? c.nombre : cat;
+  $('servs').replaceChildren(...servicios.filter((s) => s.categoria === cat).map((s) => {
+    const fila = el('div', 'serv'); fila.setAttribute('role', 'button'); fila.tabIndex = 0;
+    const cuerpo = el('div'); cuerpo.style.minWidth = '0';
+    cuerpo.append(el('p', 'snombre', s.nombre), chips(s), el('p', 'resumen', s.descripcion));
+    if (s.detalle) {
+      const vm = el('button', 'vermas', 'Ver más'); vm.type = 'button';
+      const det = el('div', 'detalle', s.detalle); det.hidden = true;
+      vm.onclick = (ev) => { ev.stopPropagation(); det.hidden = !det.hidden; vm.textContent = det.hidden ? 'Ver más' : 'Ver menos'; };
+      cuerpo.append(vm, det);
+    }
+    const btn = el('button', 'elegir', 'Elegir'); btn.type = 'button';
+    const pie = el('div'); pie.append(btn); cuerpo.append(pie);
+    fila.onclick = () => elegir(s.id);
+    fila.onkeydown = (ev) => { if (ev.key === 'Enter') elegir(s.id); };
+    fila.append(miniatura(s), cuerpo);
+    return fila;
+  }));
+  $('vistaCats').hidden = true; $('vistaServs').hidden = false; $('vistaElegido').hidden = true; $('pasos').hidden = true;
+  window.scrollTo(0, 0);
+}
+
+function elegir(id) {
+  actual = servicios.find((s) => s.id === id);
+  $('consulta').checked = false;
+  $('eImg').replaceWith(Object.assign(miniatura(actual), { id: 'eImg' }));
+  $('eNombre').textContent = actual.nombre;
+  $('vistaCats').hidden = true; $('vistaServs').hidden = true; $('vistaElegido').hidden = false; $('pasos').hidden = false;
+  history.replaceState(null, '', '?servicio=' + id);
+  pintarServicio();
+  cargarDisponibilidad();
+  window.scrollTo(0, 0);
+}
+
 function pintarServicio() {
-  actual = servicios.find((s) => s.id === $('servicio').value);
   const con = $('consulta').checked && actual.consulta;
   const min = actual.duracionMin + (con ? actual.consulta.minutosExtra : 0);
   const precio = actual.precio == null ? 'precio a consultar' : sol(actual.precio + (con ? actual.consulta.precio : 0));
@@ -175,20 +272,20 @@ function pintarHoras(dia) {
 
 (async () => {
   try {
-    servicios = (await api('/api/servicios')).servicios;
-    const sel = $('servicio');
-    sel.replaceChildren();
-    const grupos = {};
-    for (const s of servicios) {
-      if (!grupos[s.categoria]) { grupos[s.categoria] = el('optgroup'); grupos[s.categoria].label = s.categoria; sel.append(grupos[s.categoria]); }
-      const o = el('option', null, s.nombre); o.value = s.id; grupos[s.categoria].append(o);
-    }
-    const pre = new URLSearchParams(location.search).get('servicio');
-    if (pre && servicios.some((s) => s.id === pre)) sel.value = pre;
-    sel.onchange = () => { $('consulta').checked = false; pintarServicio(); cargarDisponibilidad(); };
+    const d = await api('/api/servicios');
+    servicios = d.servicios; categorias = d.categorias;
+    $('cats').replaceChildren(...categorias.map((c) => {
+      const b = el('button', 'cat'); b.type = 'button';
+      const i = el('img'); i.src = c.imagen; i.alt = '';
+      b.append(i, el('span', null, c.nombre));
+      b.onclick = () => verServicios(c.categoria);
+      return b;
+    }));
+    $('volverCats').onclick = verCategorias;
+    $('cambiar').onclick = () => verServicios(actual.categoria);
     $('consulta').onchange = () => { pintarServicio(); cargarDisponibilidad(fechaSel); };
-    pintarServicio();
-    cargarDisponibilidad();
+    const pre = new URLSearchParams(location.search).get('servicio');
+    if (pre && servicios.some((s) => s.id === pre)) elegir(pre);
   } catch (e) { mostrarError('No se pudo cargar la información: ' + e.message); }
 })();
 </script>
