@@ -5,15 +5,26 @@ const nodemailer = require('nodemailer');
 let transporte = null;
 const configurado = () => !!(process.env.GMAIL_USUARIO && process.env.GMAIL_CLAVE_APP);
 
-function enviar({ para, asunto, html, texto, adjuntos, nombre }) {
-  if (!configurado()) throw new Error('Faltan GMAIL_USUARIO y GMAIL_CLAVE_APP en Vercel.');
+function transportar() {
   if (!transporte) {
     transporte = nodemailer.createTransport({
       service: 'gmail',
       auth: { user: process.env.GMAIL_USUARIO, pass: process.env.GMAIL_CLAVE_APP.replace(/\s/g, '') },
     });
   }
-  return transporte.sendMail({
+  return transporte;
+}
+
+// Para /api/salud: entra a Gmail sin enviar nada.
+async function probar() {
+  if (!configurado()) return { ok: false, error: 'falta GMAIL_USUARIO y GMAIL_CLAVE_APP' };
+  try { await transportar().verify(); return { ok: true }; }
+  catch (e) { return { ok: false, error: /535|Username and Password|BadCredentials/i.test(e.message) ? 'Gmail rechazó la contraseña de aplicación: revisa GMAIL_USUARIO y GMAIL_CLAVE_APP en Vercel.' : 'Gmail: ' + e.message }; }
+}
+
+function enviar({ para, asunto, html, texto, adjuntos, nombre }) {
+  if (!configurado()) throw new Error('Faltan GMAIL_USUARIO y GMAIL_CLAVE_APP en Vercel.');
+  return transportar().sendMail({
     from: { name: nombre || 'Consultorio', address: process.env.GMAIL_USUARIO },
     to: para, subject: asunto, html, text: texto, attachments: adjuntos,
   });
@@ -85,4 +96,4 @@ function correoPagoNoLlego(c) {
   return marco('No pudimos verificar tu abono', cuerpo);
 }
 
-module.exports = { configurado, enviar, correoDoctor, correoPaciente, correoPagoNoLlego, esc };
+module.exports = { configurado, probar, enviar, correoDoctor, correoPaciente, correoPagoNoLlego, esc };

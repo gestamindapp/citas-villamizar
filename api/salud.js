@@ -16,7 +16,7 @@ module.exports = async (req, res) => {
       leerConsultorio(db),
     ]);
     const calId = cal.calendarioId(consultorio.correoAvisos);
-    const calendario = await cal.probar(calId);
+    const [calendario, gmail] = await Promise.all([cal.probar(calId), correo.probar()]);
     res.status(200).json({
       ok: true,
       firebase: 'conectado',
@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
       centro: centro.exists ? centro.data().nombre : null,
       servicios: servicios.data().count,
       profesionales: profesionales.data().count,
-      correo: correo.configurado() ? 'configurado' : 'falta GMAIL_USUARIO y GMAIL_CLAVE_APP',
+      correo: gmail.ok ? 'configurado' : gmail.error,
       calendario: calendario.ok ? 'conectado' : calendario.error,
       calendarioId: calId,
       ...(calendario.ok ? {} : { compartirCon: calendario.cuentaServicio }),
