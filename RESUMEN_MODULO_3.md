@@ -25,6 +25,20 @@
 - **Consultorio › Pagos (Yape / Plin):** cambiar QR (sube foto o captura), nombre al pagar, número de Yape/Plin (opcional), % del abono, abono mínimo (con ejemplo en vivo), regla de cancelación, correo donde llegan los avisos.
 - "Plazo para pagar el abono" (2 h por defecto).
 
+## Google Calendar como agenda común (agregado 2-dic-2026)
+
+- La disponibilidad también lee el Google Calendar del consultorio: **cualquier evento con hora** (citas de Acuity, eventos puestos a mano) ocupa esa hora.
+- No bloquean: eventos de día completo, eventos marcados "Disponible", cancelados, ni los que crea esta app (llevan la marca `extendedProperties.private.app = citas-villamizar`, y además se excluyen por `gcalEventId`).
+- Lo que ve la paciente se guarda 1 minuto; al reservar, al subir el abono y al confirmar desde el panel se lee al momento.
+- Si Google no responde, la app sigue funcionando sin esos eventos (se anota en el registro de Vercel).
+- Comprobado con el calendario real (jueves 3-dic): las citas de Acuity salen ocupadas.
+- Pendiente: en Acuity activar que revise Google Calendar, para que tampoco ofrezca las horas que reserva esta app.
+- Primer cruce detectado: Kiara (app, 8:15) sobre Patricia (Acuity, 8:00–9:00) el 3-dic, reservado antes de este cambio.
+
+## Panel: reintentar avisos
+
+Si una cita se confirmó cuando Gmail o Calendar fallaban, la tarjeta muestra un aviso corto ("No se pudo agregar a Google Calendar…") y el botón **Reintentar avisos**, que repite solo lo que falló (nunca manda un correo dos veces). `/estado` comprueba de verdad el acceso a Gmail.
+
 ## Reglas
 
 - **Plazo de 2 h de reloj** desde la reserva, a cualquier hora (antes contaba solo horas de atención). Con la anticipación mínima de 12 h, la hora siempre se libera al menos 10 h antes de la cita.
