@@ -56,6 +56,7 @@ async function crearEvento(calId, ev) {
       end: { dateTime: new Date(ev.fin).toISOString(), timeZone: 'America/Lima' },
       colorId: ev.colorId || undefined,
       reminders: { useDefault: true },
+      extendedProperties: { private: { app: 'citas-villamizar' } }, // para no contarlo dos veces al leer el calendario
     }),
   });
   return d.id;
@@ -63,6 +64,40 @@ async function crearEvento(calId, ev) {
 
 const actualizarEvento = (calId, id, cambios) => pedir(`${base(calId)}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(cambios) });
 const borrarEvento = (calId, id) => pedir(`${base(calId)}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+/**
+ * Horas ocupadas en Google Calendar entre dos instantes (citas de Acuity, eventos puestos a mano…).
+ * No cuentan: eventos de día completo, eventos marcados "Disponible", cancelados, ni los que creó esta app.
+ * Devuelve [{ inicio, fin, id }] en ms. Guarda el resultado 1 minuto, salvo que se pida fresco.
+ */
+const memoria = new Map();
+async function ocupadosCalendario(calId, desde, hasta, { fresco } = {}) {
+  const clave = `${calId}|${desde}|${hasta}`;
+  const guardado = memoria.get(clave);
+  if (!fresco && guardado && guardado.en > Date.now() - 60000) return guardado.lista;
+  const lista = [];
+  let pagina = '';
+  for (let i = 0; i < 5; i++) {
+    const q = new URLSearchParams({
+      timeMin: new Date(desde).toISOString(), timeMax: new Date(hasta).toISOString(),
+      singleEvents: 'true', maxResults: '2500', showDeleted: 'false',
+      fields: 'nextPageToken,items(id,status,start,end,transparency,extendedProperties)',
+    });
+    if (pagina) q.set('pageToken', pagina);
+    const d = await pedir(`${base(calId)}?${q}`);
+    for (const e of d.items || []) {
+      if (e.status === 'cancelled' || e.transparency === 'transparent') continue;
+      if (!e.start || !e.start.dateTime || !e.end || !e.end.dateTime) continue; // día completo
+      if (e.extendedProperties && e.extendedProperties.private && e.extendedProperties.private.app === 'citas-villamizar') continue;
+      lista.push({ inicio: Date.parse(e.start.dateTime), fin: Date.parse(e.end.dateTime), id: e.id });
+    }
+    pagina = d.nextPageToken;
+    if (!pagina) break;
+  }
+  if (memoria.size > 50) memoria.clear();
+  memoria.set(clave, { en: Date.now(), lista });
+  return lista;
+}
 
 // Para /api/salud: ¿llegamos al calendario?
 async function probar(calId) {
@@ -72,4 +107,4 @@ async function probar(calId) {
   } catch (e) { return { ok: false, error: e.message, cuentaServicio: (() => { try { return leerCredenciales().client_email; } catch { return null; } })() }; }
 }
 
-module.exports = { calendarioId, crearEvento, actualizarEvento, borrarEvento, probar };
+module.exports = { calendarioId, ocupadosCalendario, crearEvento, actualizarEvento, borrarEvento, probar };
