@@ -50,6 +50,12 @@ module.exports = async (req, res) => {
   try {
     if (req.method === 'GET' && req.query.vista === 'citas') return res.status(200).json({ ok: true, ...(await listarCitas(db)) });
     if (req.method === 'GET' && req.query.vista === 'consultorio') return res.status(200).json({ ok: true, consultorio: await leerConsultorio(db) });
+    if (req.method === 'GET' && req.query.vista === 'servicios') {
+      const snap = await db.collection('servicios').get();
+      const servicios = snap.docs.map((d) => ({ id: d.id, nombre: d.data().nombre, categoria: d.data().categoria, orden: d.data().orden || 0, activo: d.data().activo !== false, indicaciones: d.data().indicaciones || [] }))
+        .sort((a, b) => a.orden - b.orden);
+      return res.status(200).json({ ok: true, servicios });
+    }
     if (req.method === 'GET' && req.query.vista === 'captura') {
       const id = String(req.query.id || '');
       if (!id || id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
@@ -141,6 +147,27 @@ module.exports = async (req, res) => {
         await alCancelar(db, body.id, { pagoNoLlego: true }).catch(() => {});
       }
       return res.status(200).json({ ok: true });
+    }
+
+    // Indicaciones de un servicio (título + texto con formato *negrita* _cursiva_ - lista)
+    if (body.accion === 'indicaciones') {
+      const id = String(body.id || '');
+      if (!id || id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta el servicio.' });
+      const lista = Array.isArray(body.indicaciones) ? body.indicaciones : null;
+      if (!lista || lista.length > 15) return res.status(400).json({ ok: false, error: 'Máximo 15 indicaciones por servicio.' });
+      const indicaciones = [];
+      for (const i of lista) {
+        const titulo = String((i && i.titulo) || '').trim().slice(0, 120);
+        const texto = String((i && i.texto) || '').replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
+        if (!titulo && !texto) continue;
+        if (!titulo) return res.status(400).json({ ok: false, error: 'Cada indicación necesita un título.' });
+        if (!texto) return res.status(400).json({ ok: false, error: `Escribe el texto de "${titulo}".` });
+        indicaciones.push({ titulo, texto });
+      }
+      const ref = db.doc(`servicios/${id}`);
+      if (!(await ref.get()).exists) return res.status(404).json({ ok: false, error: 'Ese servicio no existe.' });
+      await ref.update({ indicaciones, actualizadoEn: ahora });
+      return res.status(200).json({ ok: true, indicaciones });
     }
 
     if (body.accion === 'consultorio') {

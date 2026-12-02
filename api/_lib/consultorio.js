@@ -47,14 +47,14 @@ function validarConsultorio(b) {
     referencia: txt(b.referencia, 150),
     mapsUrl: txt(b.mapsUrl, 300),
     whatsapp: txt(b.whatsapp, 20).replace(/\D/g, ''),
-    textoGeneral: txt(b.textoGeneral, 300),
+    textoGeneral: String(b.textoGeneral == null ? '' : b.textoGeneral).replace(/\r\n?/g, '\n').trim().slice(0, 600),
     plazoConfirmarHoras: Number(b.plazoConfirmarHoras),
     maxPendientesPorDoc: Number(b.maxPendientesPorDoc),
     pagoNombre: txt(b.pagoNombre, 80),
     pagoCelular: txt(b.pagoCelular, 20).replace(/\D/g, ''),
     abonoPorcentaje: Number(b.abonoPorcentaje),
     abonoMinimo: Number(b.abonoMinimo),
-    politicaCancelacion: txt(b.politicaCancelacion, 500),
+    politicaCancelacion: String(b.politicaCancelacion == null ? '' : b.politicaCancelacion).replace(/\r\n?/g, '\n').trim().slice(0, 800),
     correoAvisos: txt(b.correoAvisos, 100).toLowerCase(),
   };
   if (!datos.nombre) return { error: 'Escribe el nombre del consultorio.' };

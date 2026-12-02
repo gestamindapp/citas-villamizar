@@ -59,9 +59,12 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
 .error{background:#FCEBEB;color:#8f2a2a;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:14px}
 .error a{color:#8f2a2a;font-weight:700}
 .ind{margin:0;padding:0;list-style:none}
-.ind li{padding:8px 0;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
-.ind li:first-child{border-top:0;padding-top:0}
-.ind strong{display:block;color:var(--ink)}
+.ind>li{padding:8px 0;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+.ind>li:first-child{border-top:0;padding-top:0}
+.ind .tit{display:block;color:var(--ink)}
+.ind strong{color:var(--ink)}
+.ind ul,#pPolitica ul{margin:2px 0;padding-left:20px;list-style:disc}
+.ind ul li{padding:1px 0;border:0}
 .cats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cat{display:block;width:100%;padding:0;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;cursor:pointer;text-align:left;font:inherit;color:var(--ink)}
 .cat img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:var(--mist)}
@@ -287,7 +290,7 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
     <div class="nota warn" id="pVence" style="margin:0 0 14px"></div>
     <section class="card">
       <strong>Si necesitas cancelar</strong>
-      <p style="margin:4px 0 0;font-size:14px;color:var(--soft)" id="pPolitica"></p>
+      <div style="margin:4px 0 0;font-size:14px;color:var(--soft)" id="pPolitica"></div>
       <label class="check"><input type="checkbox" id="pAcepto"> <strong>Entiendo y acepto</strong></label>
     </section>
     <button type="button" class="btn" id="pYaPague">Ya pagué · subir comprobante</button>
@@ -356,9 +359,13 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
 
 <div class="fijo" id="fijo" hidden><button type="button" class="btn" id="continuar"></button></div>
 
+<script src="/js/formato.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+// Texto del doctor con formato (*negrita*, _cursiva_, listas): Formato.html ya escapa el HTML.
+const conFormato = (texto) => { const d = el('div'); d.innerHTML = Formato.html(texto); return d; };
+const indicacion = (i) => { const li = el('li'); li.append(el('strong', 'tit', i.titulo), conFormato(i.texto)); return li; };
 const DIA = { dom: 'Dom', lun: 'Lun', mar: 'Mar', mie: 'Mié', jue: 'Jue', vie: 'Vie', sab: 'Sáb' };
 const DIAL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -504,7 +511,7 @@ function pintarServicio() {
   if (actual.cierreDiaAnterior) $('avisoPrep').replaceChildren(el('strong', null, 'Requiere preparación'), document.createTextNode(`Se reserva hasta las ${hora12(actual.cierreDiaAnterior)} del día anterior.`));
   const ind = actual.indicaciones || [];
   $('indCard').hidden = !ind.length;
-  $('ind').replaceChildren(...ind.map((i) => { const li = el('li'); li.append(el('strong', null, i.titulo), document.createTextNode(i.texto)); return li; }));
+  $('ind').replaceChildren(...ind.map(indicacion));
 }
 
 // ---------- FUM y semanas ----------
@@ -742,7 +749,7 @@ function pintarPago(c) {
   $('pCelBox').hidden = $('pPorNumero').hidden = !pagoInfo.celular;
   $('pCel').textContent = fmtCel(pagoInfo.celular);
   $('pVence').replaceChildren(el('strong', null, `Te guardamos la hora ${venceTexto(c.venceEn)}`.replace(/\.?$/, '.')), document.createTextNode('Si no subes tu abono a tiempo, la cita se cancela y la hora queda libre.'));
-  $('pPolitica').textContent = pagoInfo.politica || '';
+  $('pPolitica').replaceChildren(conFormato(pagoInfo.politica || ''));
   $('pWa').href = waLink(`Hola, tengo una consulta sobre el abono de mi cita ${c.codigo} (${c.servicio}, ${fechaLarga(c.fecha)} a las ${hora12(c.hora)}).`);
   $('sInfo').textContent = `Abono de ${sol(c.abono)} · ${c.servicio} · ${cap(fechaLarga(c.fecha))}, ${hora12(c.hora)}`;
   if (c.correo && !$('sCorreo').value) $('sCorreo').value = c.correo;
@@ -803,7 +810,7 @@ function enlaceCalendario(c) {
   const ini = Date.parse(`${c.fecha}T${c.hora.padStart(5, '0')}:00-05:00`);
   const dur = (c.duracionMin || 30) * 60000;
   const f = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const q = new URLSearchParams({ action: 'TEMPLATE', text: `${c.servicio} · ${consultorio.nombre || 'Consultorio'}`, dates: `${f(ini)}/${f(ini + dur)}`, details: `Código ${c.codigo}. ${consultorio.textoGeneral || ''}`.trim(), location: lugarTxt(), ctz: 'America/Lima' });
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: `${c.servicio} · ${consultorio.nombre || 'Consultorio'}`, dates: `${f(ini)}/${f(ini + dur)}`, details: `Código ${c.codigo}. ${Formato.plano(consultorio.textoGeneral || '')}`.trim(), location: lugarTxt(), ctz: 'America/Lima' });
   return 'https://calendar.google.com/calendar/render?' + q;
 }
 
@@ -825,7 +832,7 @@ function pintarConfirmada(c) {
   if (consultorio.textoGeneral) ind.push({ titulo: 'Para todas las citas', texto: consultorio.textoGeneral });
   ind.push(...(c.indicaciones || []));
   if (pagoInfo.politica) ind.push({ titulo: 'Si necesitas cancelar', texto: pagoInfo.politica });
-  $('cInd').replaceChildren(...ind.map((i) => { const li = el('li'); li.append(el('strong', null, i.titulo), document.createTextNode(i.texto)); return li; }));
+  $('cInd').replaceChildren(...ind.map(indicacion));
   $('cWa').href = waLink(`Hola, tengo una consulta sobre mi cita ${c.codigo} (${c.servicio}, ${fechaLarga(c.fecha)} a las ${hora12(c.hora)}).`);
   mostrar('confirmada');
 }

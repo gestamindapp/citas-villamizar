@@ -39,6 +39,13 @@
 
 Si una cita se confirmó cuando Gmail o Calendar fallaban, la tarjeta muestra un aviso corto ("No se pudo agregar a Google Calendar…") y el botón **Reintentar avisos**, que repite solo lo que falló (nunca manda un correo dos veces). `/estado` comprueba de verdad el acceso a Gmail.
 
+## Textos con formato (agregado 2-dic-2026)
+
+- Formato igual que WhatsApp: `*negrita*`, `_cursiva_`, líneas que empiezan con `- ` = lista, línea en blanco = separación. Se convierte en `js/formato.js` (lo usan la web, el panel y los correos; siempre escapa el HTML).
+- Editor con botones **N**, *C*, **• Lista** y vista previa en: Consultorio › "Texto para todas las citas" (hasta 600 caracteres) y "Regla de cancelación" (800).
+- Nueva pestaña **Servicios** en el panel: elegir servicio y editar sus indicaciones (título + texto con formato; subir, bajar, quitar, agregar; máx. 15). Se guardan en `servicios/{id}.indicaciones`.
+- ⚠ Resembrar con `/api/sembrar?…&forzar=1` vuelve a poner las indicaciones de `data/servicios.json` y borra las editadas en el panel.
+
 ## Reglas
 
 - **Plazo de 2 h de reloj** desde la reserva, a cualquier hora (antes contaba solo horas de atención). Con la anticipación mínima de 12 h, la hora siempre se libera al menos 10 h antes de la cita.

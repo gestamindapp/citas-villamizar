@@ -69,6 +69,16 @@ select{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);
 .qrPrev{width:150px;height:150px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .qrPrev img{max-width:100%;max-height:100%}
 textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);resize:vertical}
+.barra{display:flex;gap:6px;margin:0 0 6px}
+.barra button{min-width:44px;height:36px;border-radius:8px;border:1.5px solid var(--blue);background:#fff;color:var(--ink);font:700 15px Mulish,sans-serif;cursor:pointer;padding:0 10px}
+.barra .c{font:italic 16px Georgia,serif}
+.previa{margin-top:8px;background:#FDECEF;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5}
+.previa small{display:block;font:700 11px Mulish,sans-serif;letter-spacing:.04em;color:var(--soft);margin-bottom:4px}
+.previa ul{margin:2px 0;padding-left:20px}
+.indItem{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.indItem .fila1{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.indItem .fila1 input{font-weight:700}
+.indItem .mini{flex-shrink:0;width:40px;height:40px;border-radius:8px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font-size:16px}
 .b-rev{background:#FDF3E1;color:#7A4F08}
 .pago{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--mist);font-size:14px}
 .pago.rev{background:#FDF3E1}
@@ -97,12 +107,24 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
     <nav class="tabs" id="tabs">
       <button type="button" data-tab="citas" class="on">Citas</button>
       <button type="button" data-tab="dias">Días bloqueados</button>
+      <button type="button" data-tab="serv">Servicios</button>
       <button type="button" data-tab="cons">Consultorio</button>
     </nav>
 
     <div id="tab-citas">
       <div id="citas"><p class="vacio">Cargando…</p></div>
       <p class="vacio" style="margin-top:14px;font-size:13px">Se actualiza solo cada minuto. Las citas que no pagan el abono a tiempo dejan la hora libre para otras pacientes.</p>
+    </div>
+
+    <div id="tab-serv" hidden>
+      <section class="card">
+        <label class="campo" for="servSel">Servicio</label>
+        <select id="servSel"></select>
+        <p class="vacio" style="margin-top:8px;font-size:13px">Las indicaciones las ve la paciente al elegir el servicio, al confirmar su cita y en su correo.</p>
+      </section>
+      <div id="indLista"></div>
+      <button type="button" class="btn2" id="indAgregar" style="width:100%;border-style:dashed;margin-bottom:14px">+ Agregar indicación</button>
+      <button type="button" class="btn" id="indGuardar">Guardar indicaciones</button>
     </div>
 
     <form id="tab-cons" class="cons" hidden novalidate>
@@ -154,14 +176,14 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
         </div>
         <p class="vacio" id="ejAbono" style="font-size:13px;background:var(--mist);border-radius:10px;padding:8px 10px"></p>
         <label class="campo" for="cPolitica">Regla de cancelación (la ve la paciente antes de pagar)</label>
-        <textarea id="cPolitica" rows="4" maxlength="500"></textarea>
+        <textarea id="cPolitica" rows="4" maxlength="800"></textarea>
         <label class="campo" for="cCorreoAvisos">Correo donde llegan los avisos</label>
         <input id="cCorreoAvisos" type="email" maxlength="100">
       </section>
       <section class="card">
         <p class="titulo">Reglas de las reservas</p>
         <label class="campo" for="cTexto">Texto para todas las citas</label>
-        <input id="cTexto" maxlength="300">
+        <textarea id="cTexto" rows="3" maxlength="600"></textarea>
         <div class="dos" style="margin-top:12px">
           <div><label class="campo" for="cPlazo">Plazo para pagar el abono</label>
             <select id="cPlazo"><option value="1">1 hora</option><option value="2">2 horas</option><option value="3">3 horas</option><option value="4">4 horas</option><option value="6">6 horas</option><option value="12">12 horas</option><option value="24">24 horas</option></select></div>
@@ -207,6 +229,7 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
     </div>
   </div>
 </main>
+<script src="/js/formato.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -502,6 +525,7 @@ async function cargarConsultorio() {
   $('cPct').value = c.abonoPorcentaje; $('cMin').value = c.abonoMinimo;
   $('cPolitica').value = c.politicaCancelacion || ''; $('cCorreoAvisos').value = c.correoAvisos || '';
   qrNuevo = undefined; $('qrPrev').src = c.qrPago || '/img/pago/qr.jpg';
+  $('cTexto').pintarPrevia(); $('cPolitica').pintarPrevia();
   ejemploAbono();
 }
 // Pagos: QR y ejemplo del abono
@@ -570,11 +594,94 @@ $('tab-cons').onsubmit = async (ev) => {
   $('consBtn').disabled = false;
 };
 
+// ---------- Editor de textos con formato (igual que WhatsApp: *negrita* _cursiva_ - lista) ----------
+function envolver(ta, marca) {
+  const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value;
+  let sel = v.slice(a, b);
+  if (!sel) { ta.setRangeText(marca + 'texto' + marca, a, b, 'end'); ta.setSelectionRange(a + 1, a + 6); }
+  else {
+    // Los espacios al borde quedan fuera de las marcas (si no, WhatsApp no lo reconoce)
+    const ini = sel.match(/^\s*/)[0], fin = sel.match(/\s*$/)[0];
+    sel = sel.trim();
+    ta.setRangeText(ini + marca + sel + marca + fin, a, b, 'select');
+  }
+  ta.focus(); ta.dispatchEvent(new Event('input'));
+}
+function hacerLista(ta) {
+  const v = ta.value;
+  const a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let b = v.indexOf('\n', Math.max(ta.selectionEnd - 1, ta.selectionStart)); if (b < 0) b = v.length;
+  const bloque = v.slice(a, b).split('\n');
+  const todas = bloque.every((l) => /^\s*[-•]\s+/.test(l) || !l.trim());
+  const nuevo = bloque.map((l) => (!l.trim() ? l : todas ? l.replace(/^\s*[-•]\s+/, '') : '- ' + l.replace(/^\s*[-•]\s+/, ''))).join('\n');
+  ta.setRangeText(nuevo, a, b, 'select'); ta.focus(); ta.dispatchEvent(new Event('input'));
+}
+function ponerEditor(ta) {
+  if (ta.dataset.editor) return;
+  ta.dataset.editor = '1';
+  const barra = el('div', 'barra');
+  const b = (txt, cls, titulo, fn) => { const x = el('button', cls, txt); x.type = 'button'; x.title = titulo; x.setAttribute('aria-label', titulo); x.onmousedown = (e) => e.preventDefault(); x.onclick = fn; return x; };
+  barra.append(b('N', '', 'Negrita', () => envolver(ta, '*')), b('C', 'c', 'Cursiva', () => envolver(ta, '_')), b('• Lista', '', 'Lista', () => hacerLista(ta)));
+  const previa = el('div', 'previa');
+  const pintar = () => { previa.innerHTML = '<small>VISTA PREVIA · ASÍ LO VE LA PACIENTE</small>' + (Formato.html(ta.value) || '<span style="color:var(--soft)">(vacío)</span>'); };
+  ta.addEventListener('input', pintar);
+  ta.before(barra); ta.after(previa);
+  ta.pintarPrevia = pintar;
+  pintar();
+}
+ponerEditor($('cTexto')); ponerEditor($('cPolitica'));
+
+// ---------- Servicios: indicaciones ----------
+let servicios = [];
+function itemIndicacion(i) {
+  const caja = el('div', 'indItem');
+  const f1 = el('div', 'fila1');
+  const tit = el('input'); tit.value = i.titulo || ''; tit.placeholder = 'Título (ej. "El día anterior")'; tit.maxLength = 120; tit.className = 'tit';
+  const mini = (txt, titulo, fn, color) => { const x = el('button', 'mini', txt); x.type = 'button'; x.title = titulo; x.setAttribute('aria-label', titulo); if (color) x.style.color = color; x.onclick = fn; return x; };
+  f1.append(tit,
+    mini('↑', 'Subir', () => { if (caja.previousElementSibling) caja.previousElementSibling.before(caja); }),
+    mini('↓', 'Bajar', () => { if (caja.nextElementSibling) caja.nextElementSibling.after(caja); }),
+    mini('✕', 'Quitar', () => { caja.remove(); }, 'var(--red)'));
+  const ta = el('textarea'); ta.rows = 3; ta.maxLength = 1500; ta.value = i.texto || ''; ta.placeholder = 'Texto de la indicación'; ta.className = 'txt';
+  caja.append(f1, ta);
+  ponerEditor(ta);
+  return caja;
+}
+function pintarServicio() {
+  const s = servicios.find((x) => x.id === $('servSel').value);
+  $('indLista').replaceChildren(...(s ? s.indicaciones : []).map(itemIndicacion));
+  if (s && !s.indicaciones.length) $('indLista').append(el('p', 'vacio', 'Este servicio aún no tiene indicaciones.'));
+}
+async function cargarServicios() {
+  const d = await api('GET', 'vista=servicios');
+  const antes = $('servSel').value;
+  servicios = d.servicios;
+  $('servSel').replaceChildren(...servicios.map((s) => { const o = el('option', null, s.nombre + (s.activo ? '' : ' (pausado)') + (s.indicaciones.length ? ` · ${s.indicaciones.length}` : '')); o.value = s.id; return o; }));
+  if (antes && servicios.some((s) => s.id === antes)) $('servSel').value = antes;
+  pintarServicio();
+}
+$('servSel').onchange = pintarServicio;
+$('indAgregar').onclick = () => {
+  $('indLista').querySelectorAll('p.vacio').forEach((p) => p.remove());
+  const it = itemIndicacion({}); $('indLista').append(it); it.querySelector('.tit').focus();
+};
+$('indGuardar').onclick = async () => {
+  const indicaciones = [...$('indLista').querySelectorAll('.indItem')].map((c) => ({ titulo: c.querySelector('.tit').value, texto: c.querySelector('.txt').value }));
+  $('indGuardar').disabled = true;
+  try {
+    await api('POST', { accion: 'indicaciones', id: $('servSel').value, indicaciones });
+    aviso('Indicaciones guardadas. Tus pacientes las verán en 1 minuto.', 'ok');
+    await cargarServicios();
+  } catch (e) { aviso(e.message, 'err'); }
+  $('indGuardar').disabled = false;
+};
+
 // ---------- Pestañas ----------
 document.querySelectorAll('#tabs button').forEach((b) => {
   b.onclick = () => {
     document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    for (const t of ['citas', 'dias', 'cons']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    for (const t of ['citas', 'dias', 'serv', 'cons']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    if (b.dataset.tab === 'serv') cargarServicios().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'citas') cargarCitas().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'cons') cargarConsultorio().catch((e) => aviso(e.message, 'err'));
     sessionStorage.setItem('tabPanel', b.dataset.tab);

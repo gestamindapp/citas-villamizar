@@ -1,6 +1,8 @@
 // Correos desde el Gmail del consultorio, con una "contraseña de aplicación".
 // Variables en Vercel: GMAIL_USUARIO (ej. ginecologodanielvillamizar@gmail.com) y GMAIL_CLAVE_APP (16 letras).
 const nodemailer = require('nodemailer');
+const Formato = require('../../js/formato.js');
+const fmt = (t) => Formato.html(t, 'margin:4px 0;padding-left:18px');
 
 let transporte = null;
 const configurado = () => !!(process.env.GMAIL_USUARIO && process.env.GMAIL_CLAVE_APP);
@@ -70,7 +72,7 @@ function correoDoctor(c, enlaces) {
 }
 
 function correoPaciente(c) {
-  const ind = (c.indicaciones || []).map((i) => `<li style="margin-top:6px"><strong>${esc(i.titulo)}</strong><br>${esc(i.texto)}</li>`).join('');
+  const ind = (c.indicaciones || []).map((i) => `<li style="margin-top:8px"><strong>${esc(i.titulo)}</strong><br>${fmt(i.texto)}</li>`).join('');
   const cuerpo = parrafo(`Hola ${esc(c.nombre)}, recibimos tu abono y tu cita está <strong>confirmada</strong>.`, 'margin-top:0')
     + `<div style="margin-top:12px">${filas([
       ['Servicio', c.servicio],
@@ -82,8 +84,8 @@ function correoPaciente(c) {
     ])}</div>`
     + (c.mapsUrl ? boton(c.mapsUrl, 'Cómo llegar (Google Maps)', AZUL, true) : '')
     + (c.calendarioUrl ? boton(c.calendarioUrl, 'Guardar en mi calendario') : '')
-    + (ind || c.textoGeneral ? `<div style="margin-top:16px;background:#FDECEF;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5"><strong>Para tu cita</strong>${c.textoGeneral ? `<br>${esc(c.textoGeneral)}` : ''}${ind ? `<ul style="margin:6px 0 0;padding-left:18px">${ind}</ul>` : ''}</div>` : '')
-    + (c.politica ? parrafo(`<strong>Si necesitas cancelar:</strong> ${esc(c.politica)}`, 'font-size:13px;color:#5A5A59') : '')
+    + (ind || c.textoGeneral ? `<div style="margin-top:16px;background:#FDECEF;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5"><strong>Para tu cita</strong>${c.textoGeneral ? `<div style="margin-top:4px">${fmt(c.textoGeneral)}</div>` : ''}${ind ? `<ul style="margin:6px 0 0;padding-left:0;list-style:none">${ind}</ul>` : ''}</div>` : '')
+    + (c.politica ? `<div style="margin:12px 0 0;font-size:13px;line-height:1.5;color:#5A5A59"><strong>Si necesitas cancelar</strong><br>${fmt(c.politica)}</div>` : '')
     + parrafo(`¿Dudas o cambios? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
   return marco('¡Tu cita está confirmada!', cuerpo);
 }

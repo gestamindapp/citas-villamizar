@@ -8,6 +8,7 @@ const correo = require('./correo');
 const cal = require('./calendario');
 const { leerConsultorio } = require('./consultorio');
 const { edadEn } = require('./paciente');
+const Formato = require('../../js/formato.js');
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -32,7 +33,7 @@ function enlaceCalendario(c, lugar, consultorio) {
   const f = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const q = new URLSearchParams({
     action: 'TEMPLATE', text: `${c.servicioNombre} · ${consultorio.nombre}`,
-    dates: `${f(c.inicio.toMillis())}/${f(c.fin.toMillis())}`, details: `Código ${c.codigo}. ${consultorio.textoGeneral || ''}`.trim(),
+    dates: `${f(c.inicio.toMillis())}/${f(c.fin.toMillis())}`, details: `Código ${c.codigo}. ${Formato.plano(consultorio.textoGeneral || '')}`.trim(),
     location: lugar || '', ctz: 'America/Lima',
   });
   return `https://calendar.google.com/calendar/render?${q}`;
