@@ -27,6 +27,7 @@ module.exports = async (req, res) => {
       profesionales: profesionales.data().count,
       correo: gmail.ok ? 'configurado' : gmail.error,
       lector: ocr.ok ? 'conectado' : ocr.error,
+      ...(ocr.ok ? {} : { lectorDetalle: ocr.detalle }),
       calendario: calendario.ok ? 'conectado' : calendario.error,
       calendarioId: calId,
       ...(calendario.ok ? {} : { compartirCon: calendario.cuentaServicio }),

@@ -85,7 +85,7 @@ async function leerCaptura(db, dataUrl, hoy) {
 // Para /api/salud: ¿el lector de Google responde? (usa una imagen diminuta en blanco)
 async function probar() {
   try { await leerTexto('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII='); return { ok: true }; }
-  catch (e) { return { ok: false, error: /has not been used|disabled|SERVICE_DISABLED/i.test(e.message) ? 'Falta habilitar "Cloud Vision API" en Google Cloud.' : /billing/i.test(e.message) ? 'Falta activar la facturación en Google Cloud.' : e.message }; }
+  catch (e) { return { ok: false, error: /has not been used|disabled|SERVICE_DISABLED/i.test(e.message) ? 'Falta habilitar "Cloud Vision API" en Google Cloud.' : /billing/i.test(e.message) ? 'Falta activar la facturación en Google Cloud.' : e.message, detalle: e.message.slice(0, 300) }; }
 }
 
 const hashCaptura = (dataUrl) => crypto.createHash('sha256').update(dataUrl).digest('hex');
