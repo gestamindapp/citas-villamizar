@@ -127,11 +127,17 @@ module.exports = async (req, res) => {
 
       const venceEn = agenda.vencimiento(ahora, consultorio.plazoConfirmarHoras, inicio);
       const precio = servicio.precio == null ? null : servicio.precio + (conConsulta ? servicio.consulta.precio || 0 : 0);
-      const abono = calcularAbono(precio, consultorio);
+      const abonoTotal = calcularAbono(precio, consultorio);
+      // Saldo a favor (abono de una cita que canceló con 24 h o más): se descuenta del abono.
+      const saldo = nueva ? 0 : Math.max(0, Number(pacSnap.data().saldo) || 0);
+      const saldoUsado = Math.min(saldo, abonoTotal || 0);
+      const abono = (abonoTotal || 0) - saldoUsado; // lo que falta pagar ahora
+      const porSaldo = saldoUsado > 0 && abono === 0; // el saldo cubre todo: queda confirmada al instante
       const marca = admin.firestore.FieldValue.serverTimestamp();
 
       tx.set(candado, { actualizadoEn: marca });
-      tx.set(pacRef, { ...datos, intentos: admin.firestore.FieldValue.delete(), actualizadoEn: marca, ...(nueva ? { creadoEn: marca } : {}) }, { merge: true });
+      tx.set(pacRef, { ...datos, intentos: admin.firestore.FieldValue.delete(), actualizadoEn: marca, ...(nueva ? { creadoEn: marca } : {}),
+        ...(porSaldo ? { saldo: admin.firestore.FieldValue.increment(-saldoUsado) } : {}) }, { merge: true });
       tx.create(citaRef, {
         codigo,
         profesionalId,
@@ -140,8 +146,10 @@ module.exports = async (req, res) => {
         conConsulta,
         inicio: ts(inicio),
         fin: ts(fin),
-        estado: 'pendiente',
+        estado: porSaldo ? 'confirmada' : 'pendiente',
         venceEn: ts(venceEn),
+        ...(porSaldo ? { confirmadaEn: marca, confirmadaPor: 'saldo',
+          pago: { monto: 0, operacion: null, metodo: 'saldo', subidoEn: ts(ahora), revision: 'recibido', alertas: [] } } : {}),
         pacienteId: doc.clave,
         pacienteNueva: nueva,
         paciente: {
@@ -153,13 +161,18 @@ module.exports = async (req, res) => {
         requiereFUM: !!(servicio.eg && servicio.eg.requiereFUM),
         precio,
         abono,
+        abonoTotal,
+        saldoUsado,
         origen: 'web',
         tokenGestion,
         gcalEventId: null,
         creadoEn: marca,
       });
-      return { nombre: datos.nombres.split(' ')[0], nombreCompleto: `${datos.nombres} ${datos.apellidos}`, celular: datos.celular, correo: datos.correo || null, venceEn, precio, abono };
+      return { nombre: datos.nombres.split(' ')[0], nombreCompleto: `${datos.nombres} ${datos.apellidos}`, celular: datos.celular, correo: datos.correo || null, venceEn, precio, abono, saldoUsado, porSaldo };
     }
+
+    // Si el saldo a favor cubrió el abono, la cita ya está confirmada: calendario y correo a la paciente.
+    if (resultado.porSaldo) await require('./_lib/confirmacion').alConfirmar(db, citaRef.id, { conPago: false, req }).catch((e) => console.error(e));
 
     res.status(200).json({
       ok: true,
@@ -172,6 +185,9 @@ module.exports = async (req, res) => {
         duracionMin: agenda.duracion(servicio, conConsulta),
         precio: resultado.precio,
         abono: resultado.abono,
+        saldoUsado: resultado.saldoUsado,
+        estado: resultado.porSaldo ? 'confirmada' : 'pendiente',
+        pagado: resultado.porSaldo,
         token: tokenGestion,
         correo: resultado.correo,
         nombre: resultado.nombre,

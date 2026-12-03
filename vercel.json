@@ -1,12 +1,27 @@
 {
   "cleanUrls": true,
   "redirects": [
-    { "source": "/prueba", "destination": "/", "permanent": false }
+    {
+      "source": "/prueba",
+      "destination": "/",
+      "permanent": false
+    }
   ],
   "headers": [
     {
       "source": "/img/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cita?tarea=recordatorios",
+      "schedule": "0 13 * * *"
     }
   ]
 }

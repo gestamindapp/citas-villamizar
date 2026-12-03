@@ -198,7 +198,7 @@ async function listarCitas(db) {
   const citas = [];
   snap.forEach((d) => {
     const c = d.data();
-    if (c.estado === 'cancelada') return;
+    if (c.estado === 'cancelada' && c.canceladaPor !== 'paciente') return; // las que cancela la paciente sí se muestran
     const vencida = c.estado === 'pendiente' && !agenda.ocupa(c, ahora);
     const p = c.paciente || {};
     citas.push({
@@ -222,8 +222,13 @@ async function listarCitas(db) {
       indicaciones: indicaciones[c.servicioId] || [],
       avisadaEn: c.avisadaEn ? c.avisadaEn.toMillis() : null,
       abono: c.abono == null ? null : c.abono,
-      pago: c.pago ? { monto: c.pago.monto, operacion: c.pago.operacion, revision: c.pago.revision, subidoEn: c.pago.subidoEn ? c.pago.subidoEn.toMillis() : null, alertas: c.pago.alertas || [], leida: !!c.pago.lectura } : null,
+      pago: c.pago ? { metodo: c.pago.metodo || 'yape-plin', monto: c.pago.monto, operacion: c.pago.operacion, revision: c.pago.revision, subidoEn: c.pago.subidoEn ? c.pago.subidoEn.toMillis() : null, alertas: c.pago.alertas || [], leida: !!c.pago.lectura } : null,
       correo: p.correo || null,
+      asistencia: c.asistencia ? c.asistencia.estado : null,
+      canceladaPor: c.canceladaPor || null,
+      abonoAFavor: c.abonoAFavor || 0,
+      saldoUsado: c.saldoUsado || 0,
+      recordatorios: { r24: !!(c.recordatorios && c.recordatorios.correo24 && c.recordatorios.correo24 !== 'sin-correo'), r12: !!(c.recordatorios && c.recordatorios.correo12 && c.recordatorios.correo12 !== 'sin-correo') },
       avisos: c.avisos ? { calendario: !!c.avisos.calendario, correoDoctor: !!c.avisos.correoDoctor, correoPaciente: !!c.avisos.correoPaciente, errores: c.avisos.errores || [] } : null,
     });
   });

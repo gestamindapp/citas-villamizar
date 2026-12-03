@@ -61,7 +61,8 @@ async function leerTodo(db, id) {
     codigo: c.codigo,
     precio: c.precio,
     abono: c.pago ? c.pago.monto : c.abono,
-    resto: c.precio != null && c.pago ? Math.max(0, c.precio - c.pago.monto) : null,
+    saldoUsado: c.saldoUsado || 0,
+    resto: c.precio != null && c.pago ? Math.max(0, c.precio - c.pago.monto - (c.saldoUsado || 0)) : null,
     operacion: c.pago ? c.pago.operacion : '',
     alertas: (c.pago && c.pago.alertas) || [],
     lectura: (c.pago && c.pago.lectura) || null,
@@ -168,4 +169,4 @@ async function alCancelar(db, id, { pagoNoLlego } = {}) {
   }
 }
 
-module.exports = { alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };
+module.exports = { leerTodo, enlaceCalendario, alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };

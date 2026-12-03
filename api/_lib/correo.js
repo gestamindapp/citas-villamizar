@@ -76,12 +76,13 @@ function correoDoctor(c, enlaces) {
 
 function correoPaciente(c) {
   const ind = (c.indicaciones || []).map((i) => `<li style="margin-top:8px"><strong>${esc(i.titulo)}</strong><br>${fmt(i.texto)}</li>`).join('');
-  const cuerpo = parrafo(`Hola ${esc(c.nombre)}, recibimos tu abono y tu cita está <strong>confirmada</strong>.`, 'margin-top:0')
+  const cuerpo = parrafo(`Hola ${esc(c.nombre)}, ${c.abono ? 'recibimos tu abono y ' : ''}tu cita está <strong>confirmada</strong>.`, 'margin-top:0')
     + `<div style="margin-top:12px">${filas([
       ['Servicio', c.servicio],
       ['Fecha y hora', c.cuando],
       c.lugar ? ['Lugar', c.lugar] : null,
-      ['Abono pagado', `S/ ${c.abono}`],
+      c.abono ? ['Abono pagado', `S/ ${c.abono}`] : null,
+      c.saldoUsado ? ['Abono a favor usado', `S/ ${c.saldoUsado}`] : null,
       c.resto != null ? ['Pagas el día de tu cita', `S/ ${c.resto}`] : null,
       ['Código', c.codigo],
     ])}</div>`
@@ -101,4 +102,44 @@ function correoPagoNoLlego(c) {
   return marco('No pudimos verificar tu abono', cuerpo);
 }
 
-module.exports = { configurado, probar, enviar, correoDoctor, correoPaciente, correoPagoNoLlego, esc };
+// Bloque "Para tu cita" (texto general + indicaciones), reutilizado en los recordatorios.
+function paraTuCita(c) {
+  const ind = (c.indicaciones || []).map((i) => `<li style="margin-top:8px"><strong>${esc(i.titulo)}</strong><br>${fmt(i.texto)}</li>`).join('');
+  if (!ind && !c.textoGeneral) return '';
+  return `<div style="margin-top:14px;background:#FDECEF;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5"><strong>Para tu cita</strong>${c.textoGeneral ? `<div style="margin-top:4px">${fmt(c.textoGeneral)}</div>` : ''}${ind ? `<ul style="margin:6px 0 0;padding-left:0;list-style:none">${ind}</ul>` : ''}</div>`;
+}
+const datosCita = (c) => `<div style="margin-top:12px;background:#F5F9FB;border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.5"><strong>${esc(c.cuandoMayus)}</strong><br>${esc(c.servicio)}${c.lugar ? `<br>${esc(c.lugar)}` : ''}<br><span style="font-size:13px;color:#5A5A59">Código ${esc(c.codigo)}${c.resto ? ` · Pagas el día de tu cita: <strong>S/ ${esc(c.resto)}</strong>` : ''}</span></div>`;
+
+// Recordatorio 24 h antes, con "Confirmo" y "Necesito cancelar"
+function correoRecordatorio24(c, enlaces) {
+  const cuerpo = parrafo(`Hola ${esc(c.nombre)}, te recordamos tu cita de <strong>mañana</strong>:`, 'margin-top:0')
+    + datosCita(c)
+    + parrafo('<strong>¿Podrás asistir?</strong>')
+    + boton(enlaces.confirmar, '✓ Sí, confirmo que asistiré')
+    + boton(enlaces.cancelar, 'Necesito cancelar', '#a52f22', true)
+    + (c.mapsUrl ? boton(c.mapsUrl, 'Cómo llegar (Google Maps)', AZUL, true) : '')
+    + paraTuCita(c)
+    + parrafo(`¿Prefieres cambiar de fecha? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
+  return marco('Mañana es tu cita', cuerpo);
+}
+
+// Recordatorio 12 h antes (sin cancelar)
+function correoRecordatorio12(c) {
+  const cuerpo = parrafo(`Hola ${esc(c.nombre)}, te esperamos <strong>${esc(c.cuandoRelativo)}</strong>.`, 'margin-top:0')
+    + datosCita(c)
+    + (c.mapsUrl ? boton(c.mapsUrl, 'Cómo llegar (Google Maps)', AZUL, true) : '')
+    + paraTuCita(c)
+    + parrafo(`¿Un imprevisto? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
+  return marco('Te esperamos', cuerpo);
+}
+
+// Aviso al consultorio: la paciente canceló
+function correoCancelo(c, { aFavor, panel }) {
+  const cuerpo = filas([
+    ['Paciente', c.paciente], ['Celular', c.celular], ['Servicio', c.servicio], ['Fecha y hora', c.cuando], ['Código', c.codigo],
+    ['Abono', aFavor ? `S/ ${aFavor} queda a favor para su próxima cita` : 'No se devuelve (canceló con menos de 24 h)'],
+  ]) + parrafo('La hora quedó libre y se borró de tu Google Calendar.') + parrafo(`<a href="${esc(panel)}" style="color:${AZUL}">Ver en el panel</a>`, 'font-size:13px');
+  return marco('Una paciente canceló su cita', cuerpo);
+}
+
+module.exports = { correoRecordatorio24, correoRecordatorio12, correoCancelo, configurado, probar, enviar, correoDoctor, correoPaciente, correoPagoNoLlego, esc };

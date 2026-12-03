@@ -34,7 +34,8 @@ function vista(d, ahora) {
     hora: agenda.aHora(Math.round((inicio - agenda.instante(agenda.fechaLima(inicio), 0)) / 60000)),
     duracionMin: Math.round((c.fin.toMillis() - inicio) / 60000),
     precio: c.precio,
-    abono: c.pago ? c.pago.monto : c.abono,
+    abono: c.pago && c.pago.metodo !== 'saldo' ? c.pago.monto : c.pago ? 0 : c.abono,
+    saldoUsado: c.saldoUsado || 0,
     venceEn: c.venceEn ? c.venceEn.toMillis() : null,
     nombre: (c.paciente.nombres || '').split(' ')[0],
     correo: c.paciente.correo || null,
@@ -108,6 +109,7 @@ module.exports = async (req, res) => {
     const r = await db.runTransaction(async (tx) => {
       const [snap, opSnap] = await Promise.all([tx.get(ref), tx.get(opRef)]);
       const c = snap.data();
+      const pacSnap = c.saldoUsado ? await tx.get(db.doc(`pacientes/${c.pacienteId}`)) : null;
       if (c.estado === 'confirmada') return { yaConfirmada: true };
       if (c.estado === 'cancelada') throw new Aviso('Esta cita fue cancelada. Reserva una nueva o escríbenos por WhatsApp.', 409);
       if (c.inicio.toMillis() <= ahora) throw new Aviso('La hora de esta cita ya pasó.', 409);
@@ -135,7 +137,9 @@ module.exports = async (req, res) => {
         pago: { monto: c.abono, operacion, metodo: 'yape-plin', subidoEn: ts(ahora), revision: 'por-revisar', lectura, alertas },
         ...(mail.valor ? { 'paciente.correo': mail.valor } : {}),
       });
-      if (mail.valor) tx.set(db.doc(`pacientes/${c.pacienteId}`), { correo: mail.valor }, { merge: true });
+      // Saldo a favor usado en esta cita: se descuenta ahora que la cita se confirma
+      const descontar = pacSnap && pacSnap.exists ? Math.min(c.saldoUsado, Math.max(0, Number(pacSnap.data().saldo) || 0)) : 0;
+      if (mail.valor || descontar) tx.set(db.doc(`pacientes/${c.pacienteId}`), { ...(mail.valor ? { correo: mail.valor } : {}), ...(descontar ? { saldo: admin.firestore.FieldValue.increment(-descontar) } : {}) }, { merge: true });
       return {};
     });
 

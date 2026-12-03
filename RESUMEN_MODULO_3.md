@@ -54,6 +54,23 @@ Si una cita se confirmó cuando Gmail o Calendar fallaban, la tarjeta muestra un
 - Cada imagen se lee una sola vez (`lecturas/{sha256}`); máximo 8 lecturas por cita. Costo: 1000 lecturas gratis al mes, luego US$ 1.50 por 1000.
 - Requisitos: facturación activa en Google Cloud (hecho) y "Cloud Vision API" habilitada. `/estado` muestra "Lectura de capturas".
 
+## Recordatorios, confirmar y cancelar, saldo a favor (agregado 2-dic-2026)
+
+- **Correo 24 h antes** con "✓ Sí, confirmo que asistiré" y "Necesito cancelar". Solo si la cita se confirmó con más de un día de anticipación (si no, el correo de confirmación hace de recordatorio).
+- **Correo 12 h antes** (sin cancelar, con "escríbenos"). Nunca entre 9 p. m. y 7 a. m.: 9 p. m.–medianoche → 8 p. m. ese día; medianoche–5 a. m. → 8 p. m. del día anterior; 5–7 a. m. → 7 a. m.
+- En la web no hay botones de confirmar/cancelar (decisión del doctor); solo en el correo de 24 h.
+- **Confirmar:** `/api/cita?t=…&a=confirmar` se confirma con un toque (`cita.asistencia`). Panel: "✓ Asistirá".
+- **Cancelar:** `/api/cita?t=…&a=cancelar` explica la regla y pide confirmar. Con ≥ 24 h el abono (más el saldo que haya usado) queda **a favor** (`pacientes/{id}.saldo`); con < 24 h no se devuelve. Libera la hora, borra el evento y avisa al consultorio por correo. Panel: grupo "Canceladas por la paciente".
+- **Saldo a favor:** en la siguiente reserva se descuenta solo. Si cubre todo el abono, la cita queda confirmada al instante (`pago.metodo = 'saldo'`); si no, paga la diferencia y el saldo se descuenta al subir el abono.
+- **Tarea horaria:** `/api/cita?tarea=recordatorios` (no repite envíos; candado de 4 min). La llama GitHub Actions cada hora (`.github/workflows/recordatorios.yml`, minuto 7) y Vercel una vez al día como respaldo (`vercel.json`, 8 a. m. Lima). Ojo: GitHub pausa las tareas programadas de un repositorio sin actividad durante 60 días.
+- Funciones en `/api`: 10 de 12 (falta `whatsapp.js`).
+
+## WhatsApp (pendiente: cuenta de Meta)
+
+- Decisión: **opción B**, número nuevo solo para avisos, conectado directo a la API de Meta (sin intermediario). El doctor tiene RUC.
+- Mensajes: confirmación al pagar, recordatorio 24 h con "✓ Confirmo" / "Necesito cancelar", recordatorio 12 h, respuesta automática que deriva al 970 472 115.
+- Pasos del doctor: chip nuevo (sin instalar WhatsApp), cuenta en business.facebook.com, verificación del negocio con RUC.
+
 ## Reglas
 
 - **Plazo de 2 h de reloj** desde la reserva, a cualquier hora (antes contaba solo horas de atención). Con la anticipación mínima de 12 h, la hora siempre se libera al menos 10 h antes de la cita.

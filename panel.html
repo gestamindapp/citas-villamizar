@@ -352,8 +352,10 @@ function tarjetaCita(c, ahora) {
   top.append(el('strong', null, cuando(c.inicio)));
   const porRevisar = c.pago && c.pago.revision === 'por-revisar';
   const dudoso = porRevisar && c.pago.alertas && c.pago.alertas.length;
-  const badge = c.estado === 'pendiente' ? el('span', 'badge b-pend', `Esperando abono · ${falta(c.venceEn, ahora)}`)
-    : c.estado === 'confirmada' ? el('span', 'badge ' + (porRevisar ? 'b-rev' : 'b-ok'), dudoso ? '⚠ Revisar pago' : porRevisar ? 'Pago por revisar' : 'Confirmada')
+  const asistira = c.asistencia === 'confirmada';
+  const badge = c.estado === 'cancelada' ? el('span', 'badge b-venc', 'Canceló la paciente')
+    : c.estado === 'pendiente' ? el('span', 'badge b-pend', `Esperando abono · ${falta(c.venceEn, ahora)}`)
+    : c.estado === 'confirmada' ? el('span', 'badge ' + (porRevisar ? 'b-rev' : 'b-ok'), dudoso ? '⚠ Revisar pago' : porRevisar ? 'Pago por revisar' : asistira ? '✓ Asistirá' : 'Confirmada')
     : el('span', 'badge b-venc', 'Vencida · hora liberada');
   top.append(badge);
   t.append(top);
@@ -372,9 +374,18 @@ function tarjetaCita(c, ahora) {
   const wa = el('a', 'wa', `${c.celular.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')} · Abrir WhatsApp`);
   wa.href = `https://wa.me/51${c.celular}`; wa.target = '_blank'; wa.rel = 'noopener';
   t.append(wa);
-  t.append(el('p', 's', `Código ${c.codigo}` + (c.estado === 'pendiente' && c.abono != null ? ` · abono S/ ${c.abono}` : '')));
+  t.append(el('p', 's', `Código ${c.codigo}` + (c.estado === 'pendiente' && c.abono != null ? ` · abono S/ ${c.abono}` : '')
+    + (c.saldoUsado && c.pago && c.pago.metodo !== 'saldo' ? ` · usó S/ ${c.saldoUsado} a favor` : '')
+    + (c.estado === 'confirmada' && (c.recordatorios.r24 || c.recordatorios.r12) ? ` · recordatorio${c.recordatorios.r24 ? ' 24 h ✓' : ''}${c.recordatorios.r12 ? ' 12 h ✓' : ''}` : '')
+    + (asistira && porRevisar ? ' · ✓ confirmó asistencia' : '')));
+  if (c.estado === 'cancelada') {
+    t.append(el('p', 's', c.abonoAFavor ? `S/ ${c.abonoAFavor} quedan a favor para su próxima cita · hora liberada` : 'Canceló con menos de 24 h: el abono no se devuelve · hora liberada'));
+    return t;
+  }
 
-  if (c.pago) {
+  if (c.pago && c.pago.metodo === 'saldo') {
+    t.append(el('div', 'pago', `✓ Pagada con S/ ${c.saldoUsado} a favor de una cita que canceló antes.`));
+  } else if (c.pago) {
     const pg = el('div', 'pago' + (porRevisar ? ' rev' : ''));
     pg.append(el('strong', null, `Abono S/ ${c.pago.monto} · Op. ${c.pago.operacion}`));
     if (porRevisar && c.pago.alertas && c.pago.alertas.length) {
@@ -499,6 +510,7 @@ async function cargarCitas() {
     ['Esperando abono', d.citas.filter((c) => c.estado === 'pendiente')],
     ['Confirmadas', d.citas.filter((c) => c.estado === 'confirmada' && !revisar(c))],
     ['Vencidas (hora liberada)', d.citas.filter((c) => c.estado === 'vencida')],
+    ['Canceladas por la paciente', d.citas.filter((c) => c.estado === 'cancelada')],
   ];
   const partes = [];
   for (const [titulo, lista] of grupos) {

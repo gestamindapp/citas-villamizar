@@ -698,7 +698,7 @@ async function reservar(boton, paciente, acepto) {
     });
     ident.nombre = ident.nombre || d.cita.nombre;
     if (paciente.celular) ident.celularFin = paciente.celular.slice(-3);
-    mostrarCita({ ...d.cita, estado: 'pendiente' }, d.pago, d.consultorio);
+    mostrarCita({ ...d.cita, estado: d.cita.estado || 'pendiente' }, d.pago, d.consultorio);
   } catch (e) {
     if (e.codigo === 'HORA_TOMADA') { mostrar('agenda'); cargarDisponibilidad(fechaSel); mostrarError(e.message); }
     else mostrarError(e.message, e.codigo === 'LIMITE');
@@ -747,9 +747,10 @@ function pintarPago(c) {
   $('pResumen').replaceChildren(r);
   $('pMonto').textContent = sol(c.abono);
   $('pMonto2').textContent = sol(c.abono);
-  $('pResto').textContent = c.precio != null
-    ? (c.precio > c.abono ? `Total ${sol(c.precio)} · el resto (${sol(c.precio - c.abono)}) lo pagas el día de tu cita` : 'Es el total de tu cita')
-    : 'El resto lo pagas el día de tu cita';
+  const aFavor = c.saldoUsado ? `Usamos S/ ${c.saldoUsado} que tenías a favor. ` : '';
+  $('pResto').textContent = aFavor + (c.precio != null
+    ? (c.precio > c.abono + (c.saldoUsado || 0) ? `Total ${sol(c.precio)} · el resto (${sol(c.precio - c.abono - (c.saldoUsado || 0))}) lo pagas el día de tu cita` : 'Es el total de tu cita')
+    : 'El resto lo pagas el día de tu cita');
   $('pQr').src = pagoInfo.qr; $('pGuardar').href = pagoInfo.qr;
   $('pNombre').textContent = pagoInfo.nombre || '';
   $('pCelBox').hidden = $('pPorNumero').hidden = !pagoInfo.celular;
@@ -853,13 +854,14 @@ function enlaceCalendario(c) {
 
 function pintarConfirmada(c) {
   $('cTexto').textContent = c.correo ? `Te enviamos la confirmación a ${c.correo}.` : `Hola ${c.nombre}, te esperamos. Toma una captura de esta pantalla.`;
-  const resto = c.precio != null ? c.precio - c.abono : null;
+  const resto = c.precio != null ? c.precio - (c.abono || 0) - (c.saldoUsado || 0) : null;
   $('cFilas').replaceChildren(...filasHtml([
     ['Servicio', c.servicio + (c.conConsulta ? ' + consulta' : '')],
     ['Día', cap(fechaLarga(c.fecha))],
     ['Hora', hora12(c.hora)],
     lugarTxt() ? ['Lugar', lugarTxt()] : null,
-    c.pagado ? ['Abono pagado', sol(c.abono)] : null,
+    c.pagado && c.abono ? ['Abono pagado', sol(c.abono)] : null,
+    c.saldoUsado ? ['Abono a favor usado', sol(c.saldoUsado)] : null,
     c.pagado && resto > 0 ? ['Pagas el día de tu cita', sol(resto)] : null,
     ['Código', c.codigo],
   ]));
