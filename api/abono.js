@@ -87,15 +87,14 @@ module.exports = async (req, res) => {
 
     if (b.acepto !== true) throw new Aviso('Marca la casilla "Entiendo y acepto" la regla de cancelación.');
     validaCaptura();
-    const escrita = String(b.operacion || '').replace(/\D/g, '');
+    const escrita = lector.normOp(b.operacion);
     // Lo leído de la captura (ya guardado si la paciente la leyó antes; si no, se lee ahora)
     let leido = null;
     try {
-      const prev = await db.doc(`lecturas/${lector.hashCaptura(b.captura)}`).get();
-      leido = prev.exists ? prev.data().resultado : await lector.leerCaptura(db, b.captura, hoy);
+      leido = await lector.leerCaptura(db, b.captura, hoy); // si ya se leyó, no vuelve a llamar a Google
     } catch (e) { console.error('Lector:', e.message); }
-    const operacion = escrita || (leido && leido.operacion) || '';
-    if (operacion.length < 4 || operacion.length > 20) throw new Aviso('Escribe el número de operación que aparece en tu constancia de Yape o Plin (solo números).');
+    const operacion = escrita || lector.normOp(leido && leido.operacion);
+    if (!lector.valido(operacion)) throw new Aviso('Escribe el número de operación que aparece en tu constancia (letras y números, sin espacios).');
     const mail = pac.correo(b.correo);
     if (mail.error) throw new Aviso(mail.error);
 

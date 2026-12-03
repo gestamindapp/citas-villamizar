@@ -22,21 +22,39 @@ async function leerTexto(dataUrl) {
   return (res.fullTextAnnotation && res.fullTextAnnotation.text) || '';
 }
 
+// N.º de operación normalizado: mayúsculas, solo letras y números.
+const normOp = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const valido = (s) => s.length >= 4 && s.length <= 24;
+
+// Busca un código de operación en un trozo de texto. Números separados por espacios se unen ("123 456 789").
+function buscarCodigo(tramo) {
+  const t = String(tramo || '').replace(/^[\s:#°º.-]+/, '');
+  const dig = /^\d[\d -]{2,30}\d\b/.exec(t);
+  if (dig) { const c = dig[0].replace(/\D/g, ''); if (c.length >= 4 && c.length <= 24) return c; }
+  for (const crudo of t.split(/\s+/)) {
+    if (/[@.,/]/.test(crudo)) continue; // correos, montos, fechas
+    const tok = crudo.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    const digitos = (tok.match(/\d/g) || []).length;
+    if (tok.length >= 6 && tok.length <= 24 && digitos >= 3 && !/^(19|20)\d{2}$/.test(tok)) return tok;
+    if (/^\d{4,24}$/.test(tok) && !/^(19|20)\d{2}$/.test(tok)) return tok;
+  }
+  return null;
+}
+
 // Saca los datos del texto de una constancia.
 function interpretar(texto, hoy) {
   const lineas = String(texto || '').split('\n').map((l) => l.trim()).filter(Boolean);
   const res = { operacion: null, monto: null, fecha: null, nombres: sinTildes(texto) };
 
-  // Número de operación: la etiqueta ("Nro. de operación", "Código de operación", "N° operación"…) y el número en la misma línea o en las 2 siguientes
-  const etiqueta = /(n[°ºo]\.?|nro\.?|num\.?|n[uú]mero|c[oó]d(?:igo)?\.?|id)\s*(?:de\s*)?(?:la\s*)?(operaci[oó]n|transacci[oó]n)/i;
+  // Número de operación: la etiqueta ("Nro. de operación", "Número de operación", "Código de operación"…) y el código
+  // que viene después: en la misma línea, en las siguientes o, si la constancia lista primero todas las etiquetas
+  // y luego los valores, más abajo. Puede tener letras (BBVA: 09B286A1C1F5) o solo números (Yape: 00034078).
+  const etiqueta = /\b(n[°ºo]\.?|nro\.?|num\.?|n[uú]mero|c[oó]d(?:igo)?\.?|id)\s*(?:de\s*)?(?:la\s*)?(operaci[oó]n|transacci[oó]n)/i;
   for (let i = 0; i < lineas.length && !res.operacion; i++) {
     const e = etiqueta.exec(lineas[i]);
     if (!e) continue;
-    const candidatos = [lineas[i].slice(e.index + e[0].length), lineas[i + 1] || '', lineas[i + 2] || ''];
-    for (const c of candidatos) {
-      const n = /\d[\d\s-]{2,28}\d/.exec(c);
-      if (n) { const solo = n[0].replace(/\D/g, ''); if (solo.length >= 4 && solo.length <= 20) { res.operacion = solo; break; } }
-    }
+    const tramos = [lineas[i].slice(e.index + e[0].length), ...lineas.slice(i + 1, i + 14)];
+    for (const tramo of tramos) { const cod = buscarCodigo(tramo); if (cod) { res.operacion = cod; break; } }
   }
 
   // Monto: el primer "S/ 45" o "S/ 45.00"
@@ -65,7 +83,7 @@ function comparar(leido, { abono, nombre, hoy, ayer, operacionEscrita }) {
   if (leido.fecha && leido.fecha !== hoy && leido.fecha !== ayer) avisos.push(`La captura es del ${leido.fecha.split('-').reverse().join('/')}, no de hoy.`);
   const partes = sinTildes(nombre).split(/\s+/).filter((p) => p.length > 2);
   if (partes.length && !partes.slice(0, 2).some((p) => leido.nombres.includes(p))) avisos.push('No aparece el nombre del consultorio en la captura.');
-  if (operacionEscrita && leido.operacion && operacionEscrita !== leido.operacion) avisos.push(`El n.º de operación escrito (${operacionEscrita}) no es el de la captura (${leido.operacion}).`);
+  if (operacionEscrita && leido.operacion && normOp(operacionEscrita) !== normOp(leido.operacion)) avisos.push(`El n.º de operación escrito (${operacionEscrita}) no es el de la captura (${leido.operacion}).`);
   if (!leido.operacion) avisos.push('No se encontró el n.º de operación en la captura.');
   return avisos;
 }
@@ -75,7 +93,8 @@ async function leerCaptura(db, dataUrl, hoy) {
   const hash = crypto.createHash('sha256').update(dataUrl).digest('hex');
   const ref = db.doc(`lecturas/${hash}`);
   const prev = await ref.get();
-  if (prev.exists) return prev.data().resultado;
+  // Ya leída: se vuelve a interpretar el texto guardado (así las mejoras del lector sirven también para capturas antiguas)
+  if (prev.exists) return prev.data().texto ? interpretar(prev.data().texto, hoy) : prev.data().resultado;
   const texto = await leerTexto(dataUrl);
   const resultado = texto ? interpretar(texto, hoy) : null;
   await ref.set({ resultado, texto: texto.slice(0, 3000), creadoEn: new Date() });
@@ -90,4 +109,4 @@ async function probar() {
 
 const hashCaptura = (dataUrl) => crypto.createHash('sha256').update(dataUrl).digest('hex');
 
-module.exports = { probar, leerTexto, interpretar, comparar, leerCaptura, hashCaptura };
+module.exports = { normOp, valido, buscarCodigo, probar, leerTexto, interpretar, comparar, leerCaptura, hashCaptura };

@@ -51,6 +51,7 @@ Si una cita se confirmó cuando Gmail o Calendar fallaban, la tarjeta muestra un
 - Al elegir la captura, la app la lee con **Google Cloud Vision** (`api/_lib/lector.js`, desde `/api/abono` con `accion: 'leer'`) y llena sola el n.º de operación. También lee monto, fecha y si aparece el nombre del consultorio.
 - Si algo no cuadra (monto distinto, captura de otro día, otro nombre, n.º escrito distinto al leído) se avisa a la paciente (puede enviar igual) y el pago queda con `pago.alertas`: el correo al doctor llega con asunto "⚠ Revisar pago con cuidado" y el panel lo marca. Si todo cuadra: "✓ La captura coincide".
 - Si Google no puede leerla, la paciente escribe el número como antes.
+- El n.º de operación puede tener **letras y números** (BBVA: `09B286A1C1F5`; Yape: `00034078`). Se guarda en mayúsculas, sin espacios. El casillero abre el teclado normal. El lector busca el código después de la etiqueta en la misma línea, en las siguientes o más abajo (constancias que listan primero las etiquetas y luego los valores). Las capturas ya leídas se reinterpretan con el texto guardado.
 - Cada imagen se lee una sola vez (`lecturas/{sha256}`); máximo 8 lecturas por cita. Costo: 1000 lecturas gratis al mes, luego US$ 1.50 por 1000.
 - Requisitos: facturación activa en Google Cloud (hecho) y "Cloud Vision API" habilitada. `/estado` muestra "Lectura de capturas".
 
