@@ -112,7 +112,7 @@ const datosCita = (c) => `<div style="margin-top:12px;background:#F5F9FB;border-
 
 // Recordatorio 24 h antes, con "Confirmo" y "Necesito cancelar"
 function correoRecordatorio24(c, enlaces) {
-  const cuerpo = parrafo(`Hola ${esc(c.nombre)}, te recordamos tu cita de <strong>mañana</strong>:`, 'margin-top:0')
+  const cuerpo = parrafo(`Hola ${esc(c.nombre)}, te recordamos tu cita: <strong>${esc(c.cuandoRelativo)}</strong>.`, 'margin-top:0')
     + datosCita(c)
     + parrafo('<strong>¿Podrás asistir?</strong>')
     + boton(enlaces.confirmar, '✓ Sí, confirmo que asistiré')
@@ -120,7 +120,7 @@ function correoRecordatorio24(c, enlaces) {
     + (c.mapsUrl ? boton(c.mapsUrl, 'Cómo llegar (Google Maps)', AZUL, true) : '')
     + paraTuCita(c)
     + parrafo(`¿Prefieres cambiar de fecha? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
-  return marco('Mañana es tu cita', cuerpo);
+  return marco(/^mañana/.test(c.cuandoRelativo) ? 'Mañana es tu cita' : /^hoy/.test(c.cuandoRelativo) ? 'Hoy es tu cita' : 'Recordatorio de tu cita', cuerpo);
 }
 
 // Recordatorio 12 h antes (sin cancelar)

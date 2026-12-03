@@ -58,7 +58,7 @@ Si una cita se confirmó cuando Gmail o Calendar fallaban, la tarjeta muestra un
 
 ## Recordatorios, confirmar y cancelar, saldo a favor (agregado 2-dic-2026)
 
-- **Correo 24 h antes** con "✓ Sí, confirmo que asistiré" y "Necesito cancelar". Solo si la cita se confirmó con más de un día de anticipación (si no, el correo de confirmación hace de recordatorio).
+- (Valores por defecto; editables en el panel, ver abajo.) **Correo 24 h antes** con "✓ Sí, confirmo que asistiré" y "Necesito cancelar". Solo si la cita se confirmó con más de un día de anticipación (si no, el correo de confirmación hace de recordatorio).
 - **Correo 12 h antes** (sin cancelar, con "escríbenos"). Nunca entre 9 p. m. y 7 a. m.: 9 p. m.–medianoche → 8 p. m. ese día; medianoche–5 a. m. → 8 p. m. del día anterior; 5–7 a. m. → 7 a. m.
 - En la web no hay botones de confirmar/cancelar (decisión del doctor); solo en el correo de 24 h.
 - **Confirmar:** `/api/cita?t=…&a=confirmar` se confirma con un toque (`cita.asistencia`). Panel: "✓ Asistirá".
@@ -66,6 +66,14 @@ Si una cita se confirmó cuando Gmail o Calendar fallaban, la tarjeta muestra un
 - **Saldo a favor:** en la siguiente reserva se descuenta solo. Si cubre todo el abono, la cita queda confirmada al instante (`pago.metodo = 'saldo'`); si no, paga la diferencia y el saldo se descuenta al subir el abono.
 - **Tarea horaria:** `/api/cita?tarea=recordatorios` (no repite envíos; candado de 4 min). La llama GitHub Actions cada hora (`.github/workflows/recordatorios.yml`, minuto 7) y Vercel una vez al día como respaldo (`vercel.json`, 8 a. m. Lima). Ojo: GitHub pausa las tareas programadas de un repositorio sin actividad durante 60 días.
 - Funciones en `/api`: 10 de 12 (falta `whatsapp.js`).
+
+## Recordatorios editables desde el panel (agregado 2-dic-2026)
+
+- Panel › Consultorio › **Recordatorios a la paciente**: hasta 4 recordatorios; cada uno con horas antes (1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48 o 72), Correo y/o WhatsApp, con o sin botones "Confirmo / Necesito cancelar", y activo/apagado. Más el **silencio nocturno** (desde 7–11 p. m. hasta 5–8 a. m.). Muestra ejemplos en vivo para citas de 8:00, 12:30 y 18:00.
+- Guardado en `config/consultorio.recordatorios` (id = `r<horas>`) y `config/consultorio.silencio`. Por defecto: 24 h con botones y 12 h sin botones, correo + WhatsApp, silencio 21:00–07:00.
+- Regla del silencio (`js/horario-recordatorios.js`, la usan servidor y panel): si cae en las 2 últimas horas del silencio sale al terminar (7 a. m.); si no, 1 hora antes de que empiece el silencio, la noche anterior (8 p. m.).
+- Si por un retraso tocan varios a la vez, se envía solo el más cercano a la cita. Cada uno se envía una vez por cita (`cita.recordatorios.r<horas>`).
+- La opción WhatsApp queda guardada; se enviará cuando se conecte Meta (Módulo 4).
 
 ## WhatsApp (pendiente: cuenta de Meta)
 

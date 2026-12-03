@@ -1,30 +1,25 @@
-// Recordatorios por correo: 24 h antes (con "Confirmo" / "Necesito cancelar") y 12 h antes.
+// Recordatorios a la paciente, según lo configurado en Panel › Consultorio › Recordatorios
+// (horas antes, correo y/o WhatsApp, con o sin botones "Confirmo / Necesito cancelar", silencio nocturno).
 // Lo corre /api/cita?tarea=recordatorios cada hora (GitHub Actions) y una vez al día (Vercel), como respaldo.
-// Cada recordatorio se envía una sola vez (cita.recordatorios.correo24 / correo12).
+// Cada recordatorio se envía una sola vez por cita (cita.recordatorios.<id> = cuándo).
 const { admin } = require('./firebase');
 const agenda = require('./agenda');
 const correo = require('./correo');
 const { leerTodo, cuandoTexto, urlBase } = require('./confirmacion');
+const { leerConsultorio } = require('./consultorio');
+const { momento } = require('../../js/horario-recordatorios.js');
 
 const H = 3600000;
 
-// Hora del recordatorio de 12 h: nunca entre 9 p. m. y 7 a. m.
-// 9 p. m.–medianoche → 8 p. m. ese día · medianoche–5 a. m. → 8 p. m. del día anterior · 5–7 a. m. → 7 a. m.
-function momento12(inicioMs) {
-  const t = inicioMs - 12 * H;
-  const fecha = agenda.fechaLima(t);
-  const min = Math.round((t - agenda.instante(fecha, 0)) / 60000);
-  if (min >= 21 * 60) return agenda.instante(fecha, 20 * 60);
-  if (min < 5 * 60) return agenda.instante(agenda.sumarDias(fecha, -1), 20 * 60);
-  if (min < 7 * 60) return agenda.instante(fecha, 7 * 60);
-  return t;
-}
+// Compatibilidad con la versión anterior (antes se guardaban como correo24 / correo12)
+const SET = (r, id) => r[id] || (id === 'r24' && r.correo24) || (id === 'r12' && r.correo12);
+const momento12 = (inicioMs) => momento(inicioMs, 12, { desde: 21, hasta: 7 });
 
 // "mañana a las 10:15 a. m." / "hoy a las 6:00 p. m."
 function relativo(inicioMs, ahora) {
   const dia = agenda.fechaLima(inicioMs), hoy = agenda.fechaLima(ahora);
   const hora = cuandoTexto(inicioMs).split(', ')[1];
-  return `${dia === hoy ? 'hoy' : dia === agenda.sumarDias(hoy, 1) ? 'mañana' : cuandoTexto(inicioMs).split(',')[0]} a las ${hora}`;
+  return `${dia === hoy ? 'hoy' : dia === agenda.sumarDias(hoy, 1) ? 'mañana' : 'el ' + cuandoTexto(inicioMs).split(',')[0]} a las ${hora}`;
 }
 
 async function enviarRecordatorios(db, req) {
@@ -39,11 +34,17 @@ async function enviarRecordatorios(db, req) {
   });
   if (!puede) return { omitido: true };
 
+  const consultorio = await leerConsultorio(db);
+  const activos = (consultorio.recordatorios || []).filter((r) => r.activo && (r.correo || r.whatsapp));
+  // Citas que pueden necesitar un recordatorio: hasta el más anticipado configurado (+1 h)
+  const alcance = (Math.max(0, ...activos.map((r) => r.horas)) + 1) * H;
   const snap = await db.collection('citas')
     .where('inicio', '>=', admin.firestore.Timestamp.fromMillis(ahora))
-    .where('inicio', '<', admin.firestore.Timestamp.fromMillis(ahora + 25 * H)).get();
+    .where('inicio', '<', admin.firestore.Timestamp.fromMillis(ahora + alcance)).get();
   const base = urlBase(req);
   const res = { revisadas: snap.size, enviados24: 0, enviados12: 0, errores: [] };
+
+  res.enviados = 0;
 
   for (const d of snap.docs) {
     const c = d.data();
@@ -51,32 +52,32 @@ async function enviarRecordatorios(db, req) {
     const inicio = c.inicio.toMillis();
     const confirmada = c.confirmadaEn ? c.confirmadaEn.toMillis() : 0;
     const r = c.recordatorios || {};
-    const falta = inicio - ahora;
-    const t12 = momento12(inicio);
-    // 24 h: solo si se confirmó con más de un día de anticipación (si no, el correo de confirmación hace de recordatorio)
-    const toca24 = !r.correo24 && falta <= 24 * H && ahora < t12 && confirmada <= inicio - 23 * H;
-    const toca12 = !r.correo12 && ahora >= t12 && confirmada < t12 - H;
-    if (!toca24 && !toca12) continue;
+    // Recordatorios que ya tocan: su hora llegó, la cita no empezó y se confirmó al menos 1 h antes de esa hora
+    // (si se confirmó después, el correo de confirmación hace de recordatorio).
+    const tocan = activos
+      .map((x) => ({ ...x, hora: momento(inicio, x.horas, consultorio.silencio) }))
+      .filter((x) => !SET(r, x.id) && ahora >= x.hora && ahora < inicio && confirmada <= x.hora - H);
+    if (!tocan.length) continue;
+    // Si por algún retraso tocan varios a la vez, se envía solo el más cercano a la cita.
+    tocan.sort((x, y) => x.horas - y.horas);
+    const envio = tocan[0];
+    const marca = admin.firestore.Timestamp.fromMillis(ahora);
+    const cambios = {};
+    for (const x of tocan.slice(1)) cambios[`recordatorios.${x.id}`] = 'omitido';
     try {
       const { info } = await leerTodo(db, d.id);
       const datos = { ...info, cuandoMayus: info.cuando.charAt(0).toUpperCase() + info.cuando.slice(1), cuandoRelativo: relativo(inicio, ahora) };
-      const marca = admin.firestore.Timestamp.fromMillis(ahora);
-      if (toca24) {
-        if (info.correo) {
-          await correo.enviar({
-            para: info.correo, nombre: 'Consultorio', asunto: `Mañana es tu cita · ${info.cuando}`,
-            html: correo.correoRecordatorio24(datos, { confirmar: `${base}/api/cita?t=${c.tokenGestion}&a=confirmar`, cancelar: `${base}/api/cita?t=${c.tokenGestion}&a=cancelar` }),
-          });
-          res.enviados24++;
-        }
-        await d.ref.update({ 'recordatorios.correo24': info.correo ? marca : 'sin-correo' });
-      } else if (toca12) {
-        if (info.correo) {
-          await correo.enviar({ para: info.correo, nombre: 'Consultorio', asunto: `Te esperamos ${datos.cuandoRelativo}`, html: correo.correoRecordatorio12(datos) });
-          res.enviados12++;
-        }
-        await d.ref.update({ 'recordatorios.correo12': info.correo ? marca : 'sin-correo' });
+      if (envio.correo && info.correo) {
+        const html = envio.botones
+          ? correo.correoRecordatorio24(datos, { confirmar: `${base}/api/cita?t=${c.tokenGestion}&a=confirmar`, cancelar: `${base}/api/cita?t=${c.tokenGestion}&a=cancelar` })
+          : correo.correoRecordatorio12(datos);
+        await correo.enviar({ para: info.correo, nombre: 'Consultorio', asunto: `Recordatorio: tu cita es ${datos.cuandoRelativo}`, html });
+        res.enviados++;
+        if (envio.botones) res.enviados24++; else res.enviados12++;
       }
+      // WhatsApp: se enviará aquí cuando esté conectado (Módulo 4).
+      cambios[`recordatorios.${envio.id}`] = info.correo && envio.correo ? marca : 'sin-correo';
+      await d.ref.update(cambios);
     } catch (e) { res.errores.push(`${c.codigo}: ${e.message}`); }
   }
   if (res.errores.length) console.error('Recordatorios', res.errores);

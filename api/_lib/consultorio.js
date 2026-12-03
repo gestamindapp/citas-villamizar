@@ -19,7 +19,14 @@ const PREDETERMINADO = {
   abonoMinimo: 30,            // S/ mínimo de abono
   politicaCancelacion: 'Con 24 horas o más de anticipación: tu abono se guarda para tu nueva cita. Con menos de 24 horas o si no asistes: el abono no se devuelve. Si el consultorio cambia tu cita, te devolvemos todo.',
   correoAvisos: 'ginecologodanielvillamizar@gmail.com', // a dónde llegan los avisos de citas confirmadas
+  // Recordatorios a la paciente (editables en el panel). WhatsApp se usa cuando esté conectado.
+  recordatorios: [
+    { id: 'r24', activo: true, horas: 24, correo: true, whatsapp: true, botones: true },
+    { id: 'r12', activo: true, horas: 12, correo: true, whatsapp: true, botones: false },
+  ],
+  silencio: { desde: 21, hasta: 7 }, // no enviar entre las 21:00 y las 07:00
 };
+const HORAS_RECORDATORIO = [1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72];
 
 const QR_PREDETERMINADO = '/img/pago/qr.jpg';
 
@@ -68,6 +75,25 @@ function validarConsultorio(b) {
   if (!Number.isInteger(datos.abonoMinimo) || datos.abonoMinimo < 0 || datos.abonoMinimo > 1000) return { error: 'El abono mínimo debe ser un número de soles entre 0 y 1000.' };
   if (!datos.politicaCancelacion) return { error: 'Escribe la regla de cancelación.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.correoAvisos)) return { error: 'Revisa el correo donde llegan los avisos.' };
+  // Recordatorios
+  if (b.recordatorios !== undefined) {
+    if (!Array.isArray(b.recordatorios) || b.recordatorios.length > 4) return { error: 'Máximo 4 recordatorios.' };
+    const lista = [];
+    for (const r of b.recordatorios) {
+      const horas = Number(r && r.horas);
+      if (!HORAS_RECORDATORIO.includes(horas)) return { error: 'Elige las horas de cada recordatorio de la lista.' };
+      if (lista.some((x) => x.horas === horas)) return { error: `Hay dos recordatorios de ${horas} horas.` };
+      const id = `r${horas}`; // cada recordatorio se identifica por sus horas
+      lista.push({ id, activo: r.activo !== false, horas, correo: !!r.correo, whatsapp: !!r.whatsapp, botones: !!r.botones });
+    }
+    lista.sort((a, z) => z.horas - a.horas);
+    datos.recordatorios = lista;
+  }
+  if (b.silencio !== undefined) {
+    const desde = Number(b.silencio && b.silencio.desde), hasta = Number(b.silencio && b.silencio.hasta);
+    if (![19, 20, 21, 22, 23].includes(desde) || ![5, 6, 7, 8].includes(hasta)) return { error: 'Revisa el horario de silencio.' };
+    datos.silencio = { desde, hasta };
+  }
   if (b.qrPago !== undefined) {
     if (b.qrPago === null) datos.qrPago = null;
     else if (typeof b.qrPago === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(b.qrPago) && b.qrPago.length < 450000) datos.qrPago = b.qrPago;
@@ -93,4 +119,4 @@ const pagoPublico = (c) => ({
   politica: c.politicaCancelacion, porcentaje: c.abonoPorcentaje,
 });
 
-module.exports = { PREDETERMINADO, leerConsultorio, validarConsultorio, publico, pagoPublico, calcularAbono };
+module.exports = { HORAS_RECORDATORIO, PREDETERMINADO, leerConsultorio, validarConsultorio, publico, pagoPublico, calcularAbono };

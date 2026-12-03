@@ -228,7 +228,10 @@ async function listarCitas(db) {
       canceladaPor: c.canceladaPor || null,
       abonoAFavor: c.abonoAFavor || 0,
       saldoUsado: c.saldoUsado || 0,
-      recordatorios: { r24: !!(c.recordatorios && c.recordatorios.correo24 && c.recordatorios.correo24 !== 'sin-correo'), r12: !!(c.recordatorios && c.recordatorios.correo12 && c.recordatorios.correo12 !== 'sin-correo') },
+      // Recordatorios enviados: { horas: true } (p. ej. { 24: true, 12: true })
+      recordatorios: Object.fromEntries(Object.entries(c.recordatorios || {})
+        .filter(([, v]) => v && typeof v === 'object' && v.toMillis)
+        .map(([k]) => [k.replace(/^correo/, '').replace(/^r/, ''), true])),
       avisos: c.avisos ? { calendario: !!c.avisos.calendario, correoDoctor: !!c.avisos.correoDoctor, correoPaciente: !!c.avisos.correoPaciente, errores: c.avisos.errores || [] } : null,
     });
   });

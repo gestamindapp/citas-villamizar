@@ -47,7 +47,7 @@ Para cargar cambios del catálogo o del horario: agregar `SEED_TOKEN` en Vercel,
 - **Lectura automática de la captura** (Google Vision): n.º de operación (con letras o solo números), monto, fecha y nombre; avisa si algo no cuadra.
 - Al confirmar: evento en Google Calendar (amarillo → verde), correo al consultorio con la captura y botones "Pago recibido" / "No llegó", correo a la paciente.
 - **Google Calendar como agenda común:** las horas ocupadas en el calendario (Acuity, eventos a mano) no se ofrecen.
-- **Recordatorios por correo** 24 h (con "Confirmo" / "Necesito cancelar") y 12 h (nunca de 9 p. m. a 7 a. m.). **Saldo a favor** al cancelar con ≥ 24 h, que se usa solo en la siguiente reserva.
+- **Recordatorios editables en el panel** (horas antes, correo/WhatsApp, botones, silencio nocturno). Por defecto 24 h con "Confirmo" / "Necesito cancelar" y 12 h, nunca de 9 p. m. a 7 a. m. **Saldo a favor** al cancelar con ≥ 24 h, que se usa solo en la siguiente reserva.
 - **Textos con formato** (negrita, cursiva, listas) y pestaña **Servicios** para editar indicaciones.
 - Panel: pagos por revisar, ver captura, reintentar avisos, asistencia, cancelaciones.
 

@@ -79,6 +79,16 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .indItem .fila1{display:flex;gap:6px;align-items:center;margin-bottom:8px}
 .indItem .fila1 input{font-weight:700}
 .indItem .mini{flex-shrink:0;width:40px;height:40px;border-radius:8px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font-size:16px}
+.recItem{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.recItem .f1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
+.recItem .f1 select{width:auto;min-width:70px}
+.recItem .f2{display:flex;gap:6px 16px;flex-wrap:wrap;padding:6px 0 0 30px}
+.recItem label.ch{display:flex;align-items:center;gap:6px;min-height:40px;font-size:14px;margin:0;cursor:pointer}
+.recItem input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue-deep)}
+.recItem.apagado .f2,.recItem.apagado .f1 select{opacity:.5}
+.silencio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:15px}
+.silencio select{width:auto}
+.ejemploRec{margin-top:10px;background:var(--mist);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.6}
 .b-rev{background:#FDF3E1;color:#7A4F08}
 .pago{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--mist);font-size:14px}
 .pago.rev{background:#FDF3E1}
@@ -181,6 +191,19 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
         <input id="cCorreoAvisos" type="email" maxlength="100">
       </section>
       <section class="card">
+        <p class="titulo">Recordatorios a la paciente</p>
+        <div id="recLista"></div>
+        <button type="button" class="btn2" id="recAgregar" style="width:100%;border-style:dashed">+ Agregar recordatorio (hasta 4)</button>
+        <div class="silencio">
+          <strong>No enviar de noche:</strong> entre las
+          <select id="silDesde" aria-label="Silencio desde"><option value="19">7 p. m.</option><option value="20">8 p. m.</option><option value="21">9 p. m.</option><option value="22">10 p. m.</option><option value="23">11 p. m.</option></select>
+          y las
+          <select id="silHasta" aria-label="Silencio hasta"><option value="5">5 a. m.</option><option value="6">6 a. m.</option><option value="7">7 a. m.</option><option value="8">8 a. m.</option></select>
+        </div>
+        <div class="ejemploRec" id="recEjemplo"></div>
+        <p class="vacio" style="margin-top:8px;font-size:13px">WhatsApp empezará a funcionar cuando conectemos tu cuenta de Meta. "Necesito cancelar" aplica tu regla: con 24 h o más el abono queda a favor.</p>
+      </section>
+      <section class="card">
         <p class="titulo">Reglas de las reservas</p>
         <label class="campo" for="cTexto">Texto para todas las citas</label>
         <textarea id="cTexto" rows="3" maxlength="600"></textarea>
@@ -230,6 +253,7 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
   </div>
 </main>
 <script src="/js/formato.js"></script>
+<script src="/js/horario-recordatorios.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -376,7 +400,7 @@ function tarjetaCita(c, ahora) {
   t.append(wa);
   t.append(el('p', 's', `Código ${c.codigo}` + (c.estado === 'pendiente' && c.abono != null ? ` · abono S/ ${c.abono}` : '')
     + (c.saldoUsado && c.pago && c.pago.metodo !== 'saldo' ? ` · usó S/ ${c.saldoUsado} a favor` : '')
-    + (c.estado === 'confirmada' && (c.recordatorios.r24 || c.recordatorios.r12) ? ` · recordatorio${c.recordatorios.r24 ? ' 24 h ✓' : ''}${c.recordatorios.r12 ? ' 12 h ✓' : ''}` : '')
+    + (c.estado === 'confirmada' && Object.keys(c.recordatorios || {}).length ? ` · recordatorio ${Object.keys(c.recordatorios).sort((a, b) => b - a).map((h) => h + ' h ✓').join(' ')}` : '')
     + (asistira && porRevisar ? ' · ✓ confirmó asistencia' : '')));
   if (c.estado === 'cancelada') {
     t.append(el('p', 's', c.abonoAFavor ? `S/ ${c.abonoAFavor} quedan a favor para su próxima cita · hora liberada` : 'Canceló con menos de 24 h: el abono no se devuelve · hora liberada'));
@@ -546,6 +570,7 @@ async function cargarConsultorio() {
   $('cPolitica').value = c.politicaCancelacion || ''; $('cCorreoAvisos').value = c.correoAvisos || '';
   qrNuevo = undefined; $('qrPrev').src = c.qrPago || '/img/pago/qr.jpg';
   $('cTexto').pintarPrevia(); $('cPolitica').pintarPrevia();
+  pintarRecordatorios(c);
   ejemploAbono();
 }
 // Pagos: QR y ejemplo del abono
@@ -606,6 +631,7 @@ $('tab-cons').onsubmit = async (ev) => {
     plazoConfirmarHoras: Number($('cPlazo').value), maxPendientesPorDoc: Number($('cMax').value),
     pagoNombre: $('cPagoNombre').value, pagoCelular: $('cPagoCel').value, abonoPorcentaje: Number($('cPct').value),
     abonoMinimo: Number($('cMin').value), politicaCancelacion: $('cPolitica').value, correoAvisos: $('cCorreoAvisos').value,
+    recordatorios: leerRecordatorios(), silencio: { desde: Number($('silDesde').value), hasta: Number($('silHasta').value) },
   };
   if (logoNuevo !== undefined) datos.logo = logoNuevo;
   if (qrNuevo !== undefined) datos.qrPago = qrNuevo;
@@ -650,6 +676,66 @@ function ponerEditor(ta) {
   pintar();
 }
 ponerEditor($('cTexto')); ponerEditor($('cPolitica'));
+
+// ---------- Recordatorios (Consultorio) ----------
+const HORAS_REC = [1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72];
+function filaRecordatorio(r) {
+  const caja = el('div', 'recItem');
+  caja.dataset.id = r.id || '';
+  const ch = (txt, cls, on) => { const l = el('label', 'ch'); const i = el('input'); i.type = 'checkbox'; i.className = cls; i.checked = !!on; i.onchange = ejemploRecordatorios; l.append(i, txt); return l; };
+  const f1 = el('div', 'f1');
+  const activo = el('input'); activo.type = 'checkbox'; activo.className = 'act'; activo.checked = r.activo !== false; activo.setAttribute('aria-label', 'Activo');
+  activo.onchange = () => { caja.classList.toggle('apagado', !activo.checked); ejemploRecordatorios(); };
+  const sel = el('select', 'hrs'); sel.setAttribute('aria-label', 'Horas antes');
+  for (const h of HORAS_REC) { const o = el('option', null, String(h)); o.value = h; sel.append(o); }
+  sel.value = String(r.horas || 24); sel.onchange = ejemploRecordatorios;
+  const quitar = el('button', 'mini', '✕'); quitar.type = 'button'; quitar.setAttribute('aria-label', 'Quitar'); quitar.style.cssText = 'margin-left:auto;width:40px;height:40px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--red);cursor:pointer';
+  quitar.onclick = () => { caja.remove(); ejemploRecordatorios(); };
+  f1.append(activo, el('strong', null, 'Enviar'), sel, el('strong', null, 'horas antes por:'), quitar);
+  const f2 = el('div', 'f2');
+  f2.append(ch('Correo', 'cor', r.correo), ch('WhatsApp', 'wa', r.whatsapp), ch('Con botones "Confirmo" / "Necesito cancelar"', 'bot', r.botones));
+  caja.append(f1, f2);
+  caja.classList.toggle('apagado', !activo.checked);
+  return caja;
+}
+function leerRecordatorios() {
+  return [...$('recLista').querySelectorAll('.recItem')].map((c) => ({
+    id: c.dataset.id || undefined, activo: c.querySelector('.act').checked, horas: Number(c.querySelector('.hrs').value),
+    correo: c.querySelector('.cor').checked, whatsapp: c.querySelector('.wa').checked, botones: c.querySelector('.bot').checked,
+  }));
+}
+function ejemploRecordatorios() {
+  const lista = leerRecordatorios().filter((r) => r.activo && (r.correo || r.whatsapp)).sort((a, b) => b.horas - a.horas);
+  const sil = { desde: Number($('silDesde').value), hasta: Number($('silHasta').value) };
+  const hoyL = new Date(Date.now() - 5 * 3600000);
+  const ejemplo = (hh, mm) => Date.UTC(hoyL.getUTCFullYear(), hoyL.getUTCMonth(), hoyL.getUTCDate() + 3, hh + 5, mm); // en 3 días, hora de Lima
+  const hora = (ms) => { const d = new Date(ms - 5 * 3600000); const h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
+  const dia = (ms, cita) => { const a = Math.floor((ms - 5 * 3600000) / 864e5), b = Math.floor((cita - 5 * 3600000) / 864e5); return a === b ? 'el mismo día' : b - a === 1 ? 'el día anterior' : `${b - a} días antes`; };
+  const partes = [];
+  for (const [hh, mm] of [[8, 0], [12, 30], [18, 0]]) {
+    const cita = ejemplo(hh, mm);
+    const lineas = lista.map((r) => {
+      const t = HorarioRecordatorios.momento(cita, r.horas, sil);
+      const movido = t !== cita - r.horas * 3600000;
+      return `• ${r.horas} h antes → ${dia(t, cita)} a las ${hora(t)}${movido ? ' (movido por el silencio)' : ''} · ${[r.correo && 'correo', r.whatsapp && 'WhatsApp'].filter(Boolean).join(' + ')}${r.botones ? ' · con botones' : ''}`;
+    });
+    partes.push(`<strong>Cita a las ${hora(cita)}</strong><br>${lineas.length ? lineas.join('<br>') : 'Sin recordatorios activos.'}`);
+  }
+  $('recEjemplo').innerHTML = '<strong>Ejemplos</strong><br>' + partes.join('<br>');
+}
+function pintarRecordatorios(c) {
+  $('recLista').replaceChildren(...(c.recordatorios || []).map(filaRecordatorio));
+  $('silDesde').value = String((c.silencio || {}).desde || 21); $('silHasta').value = String((c.silencio || {}).hasta || 7);
+  ejemploRecordatorios();
+}
+$('silDesde').onchange = $('silHasta').onchange = ejemploRecordatorios;
+$('recAgregar').onclick = () => {
+  const usadas = leerRecordatorios().map((r) => r.horas);
+  if (usadas.length >= 4) return aviso('Máximo 4 recordatorios.', 'err');
+  const horas = [48, 24, 12, 6, 3, 2, 72, 36, 18, 8, 4, 1].find((h) => !usadas.includes(h));
+  $('recLista').append(filaRecordatorio({ activo: true, horas, correo: true, whatsapp: true, botones: false }));
+  ejemploRecordatorios();
+};
 
 // ---------- Servicios: indicaciones ----------
 let servicios = [];
