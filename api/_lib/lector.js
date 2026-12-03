@@ -26,20 +26,30 @@ async function leerTexto(dataUrl) {
 const normOp = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const valido = (s) => s.length >= 4 && s.length <= 24;
 
-// Busca un código de operación en un trozo de texto. Números separados por espacios se unen ("123 456 789").
-function buscarCodigo(tramo) {
-  const t = String(tramo || '').replace(/^[\s:#°º.-]+/, '');
-  const dig = /^\d[\d -]{2,30}\d\b/.exec(t);
-  if (dig) { const c = dig[0].replace(/\D/g, ''); if (c.length >= 4 && c.length <= 24) return c; }
+// Candidatos a código de operación en un trozo de texto, con un puntaje:
+//   3 = letras y números, 8 o más caracteres (BBVA: 2B3BCE92A91E)   2 = solo números, 6 o más (Yape: 00034078)
+//   1 = solo números de 4–5 (solo si están en la misma línea de la etiqueta)
+// Se descartan: dígitos enmascarados de cuentas o celulares (•7270, ***115), horas (17:31), años, montos, correos.
+function candidatos(tramo, mismaLinea) {
+  const t = String(tramo || '');
+  const res = [];
+  // números separados por espacios ("123 456 789 012")
+  const dig = /^[\s:#°º.-]*(\d{3,}(?:[ -]\d{3,})+)\b/.exec(t);
+  if (dig) { const c = dig[1].replace(/\D/g, ''); if (c.length >= 6 && c.length <= 24) res.push({ cod: c, p: 2 }); }
   for (const crudo of t.split(/\s+/)) {
-    if (/[@.,/]/.test(crudo)) continue; // correos, montos, fechas
+    if (!crudo || /[@.,/:]/.test(crudo)) continue; // correos, montos, fechas, horas
+    if (/^[•·*●∙-]|^x{2,}/i.test(crudo)) continue; // •7270, ****1234, -7270 (enmascarados)
     const tok = crudo.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
-    const digitos = (tok.match(/\d/g) || []).length;
-    if (tok.length >= 6 && tok.length <= 24 && digitos >= 3 && !/^(19|20)\d{2}$/.test(tok)) return tok;
-    if (/^\d{4,24}$/.test(tok) && !/^(19|20)\d{2}$/.test(tok)) return tok;
+    if (!tok || /^(19|20)\d{2}$/.test(tok)) continue;
+    const digitos = (tok.match(/\d/g) || []).length, letras = tok.length - digitos;
+    if (letras && digitos >= 3 && tok.length >= 8 && tok.length <= 24) res.push({ cod: tok, p: 3 });
+    else if (!letras && tok.length >= 6 && tok.length <= 24) res.push({ cod: tok, p: 2 });
+    else if (!letras && tok.length >= 4 && mismaLinea) res.push({ cod: tok, p: 1 });
   }
-  return null;
+  return res;
 }
+// Para compatibilidad: el mejor código de un trozo suelto
+const buscarCodigo = (tramo) => { const c = candidatos(tramo, true).sort((a, b) => b.p - a.p)[0]; return c ? c.cod : null; };
 
 // Saca los datos del texto de una constancia.
 function interpretar(texto, hoy) {
@@ -53,13 +63,17 @@ function interpretar(texto, hoy) {
   for (let i = 0; i < lineas.length && !res.operacion; i++) {
     const e = etiqueta.exec(lineas[i]);
     if (!e) continue;
-    const tramos = [lineas[i].slice(e.index + e[0].length), ...lineas.slice(i + 1, i + 14)];
-    for (const tramo of tramos) { const cod = buscarCodigo(tramo); if (cod) { res.operacion = cod; break; } }
+    // Se juntan los candidatos de la misma línea y de las 13 siguientes; gana el de mayor puntaje y, a igual puntaje, el más cercano.
+    const todos = [];
+    candidatos(lineas[i].slice(e.index + e[0].length), true).forEach((c) => todos.push({ ...c, d: 0 }));
+    lineas.slice(i + 1, i + 14).forEach((l, k) => candidatos(l, false).forEach((c) => todos.push({ ...c, d: k + 1 })));
+    todos.sort((x, y) => y.p - x.p || x.d - y.d);
+    if (todos.length) res.operacion = todos[0].cod;
   }
 
-  // Monto: el primer "S/ 45" o "S/ 45.00"
-  const mm = /S\s*\/\.?\s*(\d{1,5}(?:[.,]\d{1,2})?)/i.exec(texto || '');
-  if (mm) res.monto = Number(mm[1].replace(',', '.'));
+  // Monto: el mayor "S/ …" de la constancia (así no se confunde con "Comisión S/ 0.00" o "ITF S/ 0.00")
+  const montos = [...String(texto || '').matchAll(/S\s*\/\.?\s*(\d{1,5}(?:[.,]\d{1,2})?)/gi)].map((m) => Number(m[1].replace(',', '.')));
+  if (montos.length) res.monto = Math.max(...montos);
 
   // Fecha: "02 dic. 2026", "2 de diciembre de 2026", "02/12/2026"
   const t = sinTildes(texto);
@@ -109,4 +123,4 @@ async function probar() {
 
 const hashCaptura = (dataUrl) => crypto.createHash('sha256').update(dataUrl).digest('hex');
 
-module.exports = { normOp, valido, buscarCodigo, probar, leerTexto, interpretar, comparar, leerCaptura, hashCaptura };
+module.exports = { normOp, valido, buscarCodigo, candidatos, probar, leerTexto, interpretar, comparar, leerCaptura, hashCaptura };

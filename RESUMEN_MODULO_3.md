@@ -52,6 +52,7 @@ Si una cita se confirmó cuando Gmail o Calendar fallaban, la tarjeta muestra un
 - Si algo no cuadra (monto distinto, captura de otro día, otro nombre, n.º escrito distinto al leído) se avisa a la paciente (puede enviar igual) y el pago queda con `pago.alertas`: el correo al doctor llega con asunto "⚠ Revisar pago con cuidado" y el panel lo marca. Si todo cuadra: "✓ La captura coincide".
 - Si Google no puede leerla, la paciente escribe el número como antes.
 - El n.º de operación puede tener **letras y números** (BBVA: `09B286A1C1F5`; Yape: `00034078`). Se guarda en mayúsculas, sin espacios. El casillero abre el teclado normal. El lector busca el código después de la etiqueta en la misma línea, en las siguientes o más abajo (constancias que listan primero las etiquetas y luego los valores). Las capturas ya leídas se reinterpretan con el texto guardado.
+- Elección del código: se juntan los candidatos de la línea de la etiqueta y de las 13 siguientes y gana el de mayor puntaje (letras+números de 8 o más > solo números de 6 o más > 4–5 dígitos solo en la misma línea), luego el más cercano. Se descartan dígitos enmascarados (•7270, ***115), horas, años, montos y correos. El monto es el mayor "S/ …" de la constancia (no la comisión S/ 0.00).
 - Cada imagen se lee una sola vez (`lecturas/{sha256}`); máximo 8 lecturas por cita. Costo: 1000 lecturas gratis al mes, luego US$ 1.50 por 1000.
 - Requisitos: facturación activa en Google Cloud (hecho) y "Cloud Vision API" habilitada. `/estado` muestra "Lectura de capturas".
 
