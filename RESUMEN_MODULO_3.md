@@ -46,6 +46,14 @@ Si una cita se confirmó cuando Gmail o Calendar fallaban, la tarjeta muestra un
 - Nueva pestaña **Servicios** en el panel: elegir servicio y editar sus indicaciones (título + texto con formato; subir, bajar, quitar, agregar; máx. 15). Se guardan en `servicios/{id}.indicaciones`.
 - ⚠ Resembrar con `/api/sembrar?…&forzar=1` vuelve a poner las indicaciones de `data/servicios.json` y borra las editadas en el panel.
 
+## Lectura automática de la captura (agregado 2-dic-2026)
+
+- Al elegir la captura, la app la lee con **Google Cloud Vision** (`api/_lib/lector.js`, desde `/api/abono` con `accion: 'leer'`) y llena sola el n.º de operación. También lee monto, fecha y si aparece el nombre del consultorio.
+- Si algo no cuadra (monto distinto, captura de otro día, otro nombre, n.º escrito distinto al leído) se avisa a la paciente (puede enviar igual) y el pago queda con `pago.alertas`: el correo al doctor llega con asunto "⚠ Revisar pago con cuidado" y el panel lo marca. Si todo cuadra: "✓ La captura coincide".
+- Si Google no puede leerla, la paciente escribe el número como antes.
+- Cada imagen se lee una sola vez (`lecturas/{sha256}`); máximo 8 lecturas por cita. Costo: 1000 lecturas gratis al mes, luego US$ 1.50 por 1000.
+- Requisitos: facturación activa en Google Cloud (hecho) y "Cloud Vision API" habilitada. `/estado` muestra "Lectura de capturas".
+
 ## Reglas
 
 - **Plazo de 2 h de reloj** desde la reserva, a cualquier hora (antes contaba solo horas de atención). Con la anticipación mínima de 12 h, la hora siempre se libera al menos 10 h antes de la cita.

@@ -351,8 +351,9 @@ function tarjetaCita(c, ahora) {
   const top = el('div', 'top');
   top.append(el('strong', null, cuando(c.inicio)));
   const porRevisar = c.pago && c.pago.revision === 'por-revisar';
+  const dudoso = porRevisar && c.pago.alertas && c.pago.alertas.length;
   const badge = c.estado === 'pendiente' ? el('span', 'badge b-pend', `Esperando abono · ${falta(c.venceEn, ahora)}`)
-    : c.estado === 'confirmada' ? el('span', 'badge ' + (porRevisar ? 'b-rev' : 'b-ok'), porRevisar ? 'Pago por revisar' : 'Confirmada')
+    : c.estado === 'confirmada' ? el('span', 'badge ' + (porRevisar ? 'b-rev' : 'b-ok'), dudoso ? '⚠ Revisar pago' : porRevisar ? 'Pago por revisar' : 'Confirmada')
     : el('span', 'badge b-venc', 'Vencida · hora liberada');
   top.append(badge);
   t.append(top);
@@ -376,6 +377,13 @@ function tarjetaCita(c, ahora) {
   if (c.pago) {
     const pg = el('div', 'pago' + (porRevisar ? ' rev' : ''));
     pg.append(el('strong', null, `Abono S/ ${c.pago.monto} · Op. ${c.pago.operacion}`));
+    if (porRevisar && c.pago.alertas && c.pago.alertas.length) {
+      const al = el('div', null); al.style.cssText = 'margin:6px 0;color:#7A4F08;font-weight:700';
+      al.append(el('div', null, '⚠ Revisar con cuidado'));
+      const ul = el('ul'); ul.style.cssText = 'margin:2px 0 0;padding-left:18px;font-weight:400';
+      for (const a of c.pago.alertas) ul.append(el('li', null, a));
+      al.append(ul); pg.append(al);
+    } else if (porRevisar && c.pago.leida) pg.append(el('div', null, '✓ La captura coincide (monto, fecha, nombre).'));
     pg.append(el('div', null, c.pago.revision === 'recibido' ? '✓ Pago recibido' : 'Revisa en tu app que llegó.'));
     const ver = el('button', 'link', 'Ver captura'); ver.type = 'button';
     ver.style.cssText = 'border:0;background:none;padding:0;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer;margin-top:4px';

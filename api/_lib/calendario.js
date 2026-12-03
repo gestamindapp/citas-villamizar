@@ -5,15 +5,17 @@
 const crypto = require('crypto');
 const { leerCredenciales } = require('./firebase');
 
-let cache = { token: null, vence: 0 };
+const tokens = new Map(); // permiso → { token, vence }
 
-async function token() {
-  if (cache.token && cache.vence > Date.now() + 60000) return cache.token;
+// Token de acceso de la cuenta de servicio para un permiso de Google (calendario, lector de texto…).
+async function token(scope = 'https://www.googleapis.com/auth/calendar.events') {
+  const cache = tokens.get(scope);
+  if (cache && cache.vence > Date.now() + 60000) return cache.token;
   const cred = leerCredenciales();
   const ahora = Math.floor(Date.now() / 1000);
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const cuerpo = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
-    iss: cred.client_email, scope: 'https://www.googleapis.com/auth/calendar.events',
+    iss: cred.client_email, scope,
     aud: 'https://oauth2.googleapis.com/token', iat: ahora, exp: ahora + 3600,
   })}`;
   const firma = crypto.sign('RSA-SHA256', Buffer.from(cuerpo), cred.private_key).toString('base64url');
@@ -24,8 +26,8 @@ async function token() {
   });
   const d = await r.json();
   if (!r.ok) throw new Error('Google no dio acceso: ' + (d.error_description || d.error || r.status));
-  cache = { token: d.access_token, vence: Date.now() + d.expires_in * 1000 };
-  return cache.token;
+  tokens.set(scope, { token: d.access_token, vence: Date.now() + d.expires_in * 1000 });
+  return d.access_token;
 }
 
 const calendarioId = (porDefecto) => process.env.GOOGLE_CALENDAR_ID || porDefecto;
@@ -107,4 +109,4 @@ async function probar(calId) {
   } catch (e) { return { ok: false, error: e.message, cuentaServicio: (() => { try { return leerCredenciales().client_email; } catch { return null; } })() }; }
 }
 
-module.exports = { calendarioId, ocupadosCalendario, crearEvento, actualizarEvento, borrarEvento, probar };
+module.exports = { token, calendarioId, ocupadosCalendario, crearEvento, actualizarEvento, borrarEvento, probar };

@@ -100,6 +100,11 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
 .fila span:first-child{color:var(--soft)}
 .fila span:last-child{font-weight:700;text-align:right}
 .dudas{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px;border:1.5px solid var(--wa);border-radius:12px;padding:11px;background:#fff;color:var(--wa);font:700 15px Mulish,sans-serif;text-decoration:none}
+.lectura{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}
+.lectura.ok{background:#EAF5EE;color:#1E5F38}
+.lectura.warn{background:#FDF3E1;color:#7A4F08}
+.lectura.leyendo{background:var(--mist);color:var(--soft)}
+.leido{border-color:var(--blue-deep)!important;background:#F1F8F4!important}
 .titulo2{font:600 22px/1.25 Poppins,sans-serif;margin:0 0 12px}
 .monto{background:var(--blue-deep);color:#fff;border-radius:16px;padding:14px 16px;text-align:center;margin-bottom:14px}
 .monto span{display:block;font-size:14px;opacity:.9}
@@ -312,9 +317,10 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
       <img id="sPrev" alt="Tu captura" hidden>
     </label>
     <input type="file" id="sArchivo" accept="image/*" hidden>
+    <div id="sLectura" class="lectura" hidden></div>
     <label class="lbl" for="sOp">Número de operación</label>
     <input class="inp" id="sOp" inputmode="numeric" maxlength="20" placeholder="Ej. 12345678" autocomplete="off">
-    <p class="ayuda">Aparece en la constancia de Yape o Plin, cerca del monto.</p>
+    <p class="ayuda" id="sOpNota">Aparece en la constancia de Yape o Plin, cerca del monto.</p>
     <label class="lbl" for="sCorreo">Tu correo <span style="font-weight:400;color:var(--soft)">(recomendado)</span></label>
     <input class="inp" id="sCorreo" type="email" autocomplete="email" maxlength="100" placeholder="tucorreo@gmail.com">
     <p class="ayuda">Para enviarte la confirmación y las indicaciones.</p>
@@ -787,20 +793,51 @@ $('sArchivo').onchange = () => {
     $('sPrev').src = url; $('sPrev').hidden = false;
     $('sTxt').textContent = '✓ Captura lista'; $('sSub').textContent = 'Toca para cambiarla';
     $('error').hidden = true;
+    leerCaptura(url);
   };
   img.onerror = () => mostrarError('No se pudo abrir esa imagen. Elige una foto o captura de pantalla.');
   img.src = URL.createObjectURL(f);
 };
 
+// Lee la captura en Google: llena el n.º de operación y avisa si el monto, la fecha o el nombre no cuadran.
+let lecturaEnCurso = null;
+async function leerCaptura(url) {
+  const caja = $('sLectura'), op = $('sOp');
+  op.classList.remove('leido'); $('sOpNota').textContent = 'Aparece en la constancia de Yape o Plin, cerca del monto.';
+  caja.className = 'lectura leyendo'; caja.textContent = 'Leyendo tu captura…'; caja.hidden = false;
+  const esta = lecturaEnCurso = api('/api/abono', { accion: 'leer', t: citaPago.token, captura: url }).catch(() => ({}));
+  const d = await esta;
+  if (esta !== lecturaEnCurso || captura !== url) return; // eligió otra captura mientras tanto
+  const l = d.lectura;
+  if (!l || (!l.operacion && l.monto == null)) {
+    caja.className = 'lectura warn'; caja.textContent = 'No pudimos leer la captura. Escribe el número de operación abajo.';
+    return;
+  }
+  if (l.operacion) {
+    op.value = l.operacion; op.classList.add('leido');
+    $('sOpNota').textContent = '✓ Lo leímos de tu captura. No necesitas escribir nada.';
+  }
+  if (d.avisos && d.avisos.length) {
+    caja.className = 'lectura warn';
+    caja.replaceChildren(el('strong', null, 'Revisa tu pago: '), document.createTextNode(d.avisos.join(' ') + ' Puedes enviarla igual: el consultorio la revisará.'));
+  } else {
+    caja.className = 'lectura ok';
+    caja.textContent = `✓ Captura leída${l.monto != null ? `: S/ ${l.monto}` : ''}${l.nombreOk ? ' · nombre correcto' : ''}.`;
+  }
+}
+
+$('sOp').addEventListener('input', () => { $('sOp').classList.remove('leido'); });
+
 $('formSubir').onsubmit = async (ev) => {
   ev.preventDefault();
-  const operacion = $('sOp').value.replace(/\D/g, ''), correo = $('sCorreo').value.trim();
+  const correo = $('sCorreo').value.trim();
   if (!captura) return mostrarError('Toca el recuadro y elige la captura de tu pago.');
-  if (operacion.length < 4) return mostrarError('Escribe el número de operación que aparece en tu constancia (solo números).');
+  if (lecturaEnCurso) await lecturaEnCurso; // espera a que termine de leer
+  if ($('sOp').value.replace(/\D/g, '').length < 4) return mostrarError('Escribe el número de operación que aparece en tu constancia (solo números).');
   if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) return mostrarError('Revisa tu correo (o déjalo vacío).');
   const b = $('sBtn'); b.disabled = true; b.textContent = 'Enviando…';
   try {
-    const d = await api('/api/abono', { t: citaPago.token, captura, operacion, correo, acepto: true });
+    const d = await api('/api/abono', { t: citaPago.token, captura, operacion: $('sOp').value.replace(/\D/g, ''), correo, acepto: true });
     mostrarCita({ ...d.cita, token: citaPago.token }, null, d.consultorio);
   } catch (e) { mostrarError(e.message, e.codigo === 'VENCIDA' || e.codigo === 'OPERACION'); }
   finally { b.disabled = false; b.textContent = 'Enviar y confirmar mi cita'; }
@@ -858,6 +895,7 @@ document.querySelectorAll('.otraCita').forEach((b) => { b.onclick = () => {
   }
   $('formRec').reset(); $('formNueva').reset(); $('formSubir').reset(); $('nuevoCelBox').hidden = true;
   $('sPrev').hidden = true; $('sTxt').textContent = 'Toca aquí para elegir la captura'; $('sSub').textContent = 'Desde tu galería de fotos';
+  $('sLectura').hidden = true; $('sOp').classList.remove('leido');
   $('pAcepto').checked = false;
   $('fum').value = ''; aproxActivo = false;
   mostrar('cats');

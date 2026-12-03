@@ -1,12 +1,14 @@
 // /api/abono — la paciente paga su abono y sube la captura; la cita se confirma sola.
 // GET  ?t=<token>  → estado de la cita y datos para pagar (QR, monto, regla de cancelación)
 // POST { t, captura:'data:image/…', operacion, correo, acepto:true } → confirma la cita
+// POST { accion:'leer', t, captura } → lee la captura (n.º de operación, monto, fecha) para llenar el formulario
 const { admin, getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
 const pac = require('./_lib/paciente');
 const { cargarOcupados, ts } = require('./_lib/ocupacion');
 const { leerConsultorio, publico, pagoPublico } = require('./_lib/consultorio');
 const { alConfirmar } = require('./_lib/confirmacion');
+const lector = require('./_lib/lector');
 
 class Aviso extends Error {
   constructor(msg, estado = 400, codigo = null) { super(msg); this.estado = estado; this.codigo = codigo; }
@@ -59,16 +61,48 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Método no permitido.' });
 
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+    const validaCaptura = () => {
+      if (typeof b.captura !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.captura)) throw new Aviso('Sube la captura de tu pago.');
+      if (b.captura.length > 900000) throw new Aviso('La captura pesa demasiado. Prueba con otra.');
+    };
+    const hoy = agenda.fechaLima(ahora), ayer = agenda.sumarDias(hoy, -1);
+
+    // Leer la captura (antes de enviar): llena el n.º de operación y avisa si algo no cuadra.
+    if (b.accion === 'leer') {
+      validaCaptura();
+      const d = await buscarCita(db, b.t);
+      const c = d.data();
+      if (c.estado === 'cancelada' || c.estado === 'confirmada') return res.status(200).json({ ok: true, lectura: null });
+      if ((c.lecturasHechas || 0) >= 8) return res.status(200).json({ ok: true, lectura: null }); // tope por cita
+      await d.ref.update({ lecturasHechas: admin.firestore.FieldValue.increment(1) });
+      let leido = null;
+      try { leido = await lector.leerCaptura(db, b.captura, hoy); } catch (e) { console.error('Lector:', e.message); return res.status(200).json({ ok: true, lectura: null }); }
+      if (!leido) return res.status(200).json({ ok: true, lectura: null });
+      const consultorio = await leerConsultorio(db);
+      const avisos = lector.comparar(leido, { abono: c.abono, nombre: consultorio.pagoNombre, hoy, ayer })
+        .filter((a) => /dice S\/|no de hoy|nombre del consultorio/.test(a)); // a la paciente solo lo que puede revisar
+      return res.status(200).json({ ok: true, lectura: { operacion: leido.operacion, monto: leido.monto, fecha: leido.fecha, nombreOk: !avisos.some((a) => a.includes('nombre')) }, avisos });
+    }
+
     if (b.acepto !== true) throw new Aviso('Marca la casilla "Entiendo y acepto" la regla de cancelación.');
-    const operacion = String(b.operacion || '').replace(/\D/g, '');
+    validaCaptura();
+    const escrita = String(b.operacion || '').replace(/\D/g, '');
+    // Lo leído de la captura (ya guardado si la paciente la leyó antes; si no, se lee ahora)
+    let leido = null;
+    try {
+      const prev = await db.doc(`lecturas/${lector.hashCaptura(b.captura)}`).get();
+      leido = prev.exists ? prev.data().resultado : await lector.leerCaptura(db, b.captura, hoy);
+    } catch (e) { console.error('Lector:', e.message); }
+    const operacion = escrita || (leido && leido.operacion) || '';
     if (operacion.length < 4 || operacion.length > 20) throw new Aviso('Escribe el número de operación que aparece en tu constancia de Yape o Plin (solo números).');
-    if (typeof b.captura !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(b.captura)) throw new Aviso('Sube la captura de tu pago.');
-    if (b.captura.length > 900000) throw new Aviso('La captura pesa demasiado. Prueba con otra.');
     const mail = pac.correo(b.correo);
     if (mail.error) throw new Aviso(mail.error);
 
     const d = await buscarCita(db, b.t);
     const ref = d.ref;
+    const consultorioPago = await leerConsultorio(db);
+    const alertas = leido ? lector.comparar(leido, { abono: d.data().abono, nombre: consultorioPago.pagoNombre, hoy, ayer, operacionEscrita: escrita }) : ['No se pudo leer la captura automáticamente.'];
+    const lectura = leido ? { operacion: leido.operacion, monto: leido.monto, fecha: leido.fecha } : null;
     const opRef = db.doc(`operaciones/${operacion}`);
 
     const r = await db.runTransaction(async (tx) => {
@@ -98,7 +132,7 @@ module.exports = async (req, res) => {
       tx.set(db.doc(`pagos/${ref.id}`), { citaId: ref.id, captura: b.captura, operacion, monto: c.abono, creadoEn: marca });
       tx.update(ref, {
         estado: 'confirmada', confirmadaEn: marca, confirmadaPor: 'abono',
-        pago: { monto: c.abono, operacion, metodo: 'yape-plin', subidoEn: ts(ahora), revision: 'por-revisar' },
+        pago: { monto: c.abono, operacion, metodo: 'yape-plin', subidoEn: ts(ahora), revision: 'por-revisar', lectura, alertas },
         ...(mail.valor ? { 'paciente.correo': mail.valor } : {}),
       });
       if (mail.valor) tx.set(db.doc(`pacientes/${c.pacienteId}`), { correo: mail.valor }, { merge: true });

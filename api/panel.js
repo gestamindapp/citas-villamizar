@@ -222,7 +222,7 @@ async function listarCitas(db) {
       indicaciones: indicaciones[c.servicioId] || [],
       avisadaEn: c.avisadaEn ? c.avisadaEn.toMillis() : null,
       abono: c.abono == null ? null : c.abono,
-      pago: c.pago ? { monto: c.pago.monto, operacion: c.pago.operacion, revision: c.pago.revision, subidoEn: c.pago.subidoEn ? c.pago.subidoEn.toMillis() : null } : null,
+      pago: c.pago ? { monto: c.pago.monto, operacion: c.pago.operacion, revision: c.pago.revision, subidoEn: c.pago.subidoEn ? c.pago.subidoEn.toMillis() : null, alertas: c.pago.alertas || [], leida: !!c.pago.lectura } : null,
       correo: p.correo || null,
       avisos: c.avisos ? { calendario: !!c.avisos.calendario, correoDoctor: !!c.avisos.correoDoctor, correoPaciente: !!c.avisos.correoPaciente, errores: c.avisos.errores || [] } : null,
     });

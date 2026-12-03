@@ -53,7 +53,10 @@ const parrafo = (t, extra = '') => `<p style="margin:12px 0 0;font-size:15px;lin
 
 // c: { paciente, servicio, cuando, lugar, mapsUrl, codigo, abono, precio, resto, operacion, celular, documento, edad, eg, indicaciones, textoGeneral, whatsapp }
 function correoDoctor(c, enlaces) {
-  const cuerpo = filas([
+  const alerta = c.alertas && c.alertas.length
+    ? `<div style="margin:0 0 14px;background:#FDF3E1;color:#7A4F08;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5"><strong>⚠ Revisar con cuidado</strong><ul style="margin:6px 0 0;padding-left:18px">${c.alertas.map((a) => `<li>${esc(a)}</li>`).join('')}</ul></div>`
+    : (c.lectura ? `<div style="margin:0 0 14px;background:#EAF5EE;color:#1E5F38;border-radius:10px;padding:10px 14px;font-size:14px">✓ La captura coincide: monto, fecha, nombre y n.º de operación.</div>` : '');
+  const cuerpo = alerta + filas([
     ['Paciente', c.paciente],
     ['Documento · edad', [c.documento, c.edad != null ? `${c.edad} años` : null].filter(Boolean).join(' · ')],
     ['Celular', c.celular],

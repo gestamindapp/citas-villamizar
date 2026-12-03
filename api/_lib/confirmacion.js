@@ -63,6 +63,8 @@ async function leerTodo(db, id) {
     abono: c.pago ? c.pago.monto : c.abono,
     resto: c.precio != null && c.pago ? Math.max(0, c.precio - c.pago.monto) : null,
     operacion: c.pago ? c.pago.operacion : '',
+    alertas: (c.pago && c.pago.alertas) || [],
+    lectura: (c.pago && c.pago.lectura) || null,
     eg: c.eg ? (c.eg.aprox ? c.eg.texto : `${c.eg.texto} (FUM ${String(p.fum || '').split('-').reverse().join('/')})`) + (c.eg.fueraDeRango ? ' · fuera del rango ideal' : '') : null,
     indicaciones: servicio.indicaciones || [],
     textoGeneral: consultorio.textoGeneral,
@@ -79,6 +81,7 @@ function descripcionEvento(info, conPago) {
     info.eg ? `Semanas: ${info.eg}` : null,
     info.precio != null ? `Precio: S/ ${info.precio}` : 'Precio: a consultar',
     conPago ? `Abono: S/ ${info.abono} · Op. ${info.operacion}` : 'Confirmada desde el panel',
+    conPago && info.alertas.length ? `⚠ Revisar: ${info.alertas.join(' ')}` : null,
     `Código: ${info.codigo}`,
   ].filter(Boolean).join('\n');
 }
@@ -116,7 +119,7 @@ async function alConfirmar(db, id, { conPago, req } = {}) {
       if (m) adjuntos.push({ filename: `abono-${c.codigo}.${m[1].split('/')[1].replace('jpeg', 'jpg')}`, content: Buffer.from(m[2], 'base64'), contentType: m[1] });
       await correo.enviar({
         para: consultorio.correoAvisos, nombre: 'Citas · ' + consultorio.nombre,
-        asunto: `${manana ? '⚠ Cita para mañana, revisa el pago · ' : 'Nueva cita confirmada · '}${info.cuando} · ${info.paciente}`,
+        asunto: `${info.alertas.length ? '⚠ Revisar pago con cuidado · ' : manana ? '⚠ Cita para mañana, revisa el pago · ' : 'Nueva cita confirmada · '}${info.cuando} · ${info.paciente}`,
         html: correo.correoDoctor(info, { recibido: enlace('recibido'), noLlego: enlace('nollego'), panel: `${base}/panel`, calendario: res.calendario }),
         adjuntos,
       });

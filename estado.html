@@ -32,6 +32,7 @@ li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top
     <li><span>Profesionales</span><span class="v" id="pro">…</span></li>
     <li><span>Correos (Gmail)</span><span class="v" id="mail">…</span></li>
     <li><span>Google Calendar</span><span class="v" id="gcal">…</span></li>
+    <li><span>Lectura de capturas</span><span class="v" id="ocr">…</span></li>
   </ul>
   <p id="compartir" style="display:none;margin:14px 0 0;font-size:14px"></p>
   <div class="err" id="err"></div>
@@ -55,12 +56,13 @@ fetch('/api/salud', { cache: 'no-store' })
       $('compartir').style.display = 'block';
       $('compartir').textContent = `Calendario: ${d.calendario} Comparte el calendario ${d.calendarioId} con ${d.compartirCon || 'la cuenta de servicio'} ("Hacer cambios en los eventos").`;
     }
-    const todo = d.sembrado && d.correo === 'configurado' && d.calendario === 'conectado';
+    pon('ocr', d.lector === 'conectado' ? '✓ Conectado' : '✗ ' + (d.lector || 'Sin acceso'), d.lector === 'conectado');
+    const todo = d.sembrado && d.correo === 'configurado' && d.calendario === 'conectado' && d.lector === 'conectado';
     $('sub').textContent = todo ? 'Todo en orden.' : d.sembrado ? 'Conectado. Falta terminar la configuración de abajo.' : 'Conectado. Falta el paso de sembrado.';
   })
   .catch((e) => {
     if ($('srv').textContent === '…') pon('srv', '✗ Sin respuesta', false);
-    ['fb', 'cfg', 'svc', 'pro', 'mail', 'gcal'].forEach((id) => { if ($(id).textContent === '…') pon(id, '—', false); });
+    ['fb', 'cfg', 'svc', 'pro', 'mail', 'gcal', 'ocr'].forEach((id) => { if ($(id).textContent === '…') pon(id, '—', false); });
     $('sub').textContent = 'Hay un problema de conexión.';
     $('err').style.display = 'block';
     $('err').textContent = e.message;
