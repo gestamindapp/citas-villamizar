@@ -123,18 +123,14 @@ async function responderBoton(db, de, { a, id }, req) {
 // Si la paciente escribe algo: se le indica el WhatsApp del consultorio (una vez cada 12 h por número).
 async function respuestaAutomatica(db, de) {
   const ref = db.doc(`waContactos/${de}`);
-  const ahora = Date.now();
-  const enviar = await db.runTransaction(async (tx) => {
-    const s = await tx.get(ref);
-    if (s.exists && s.data().autoEn && s.data().autoEn.toMillis() > ahora - 12 * H) return false;
-    tx.set(ref, { autoEn: admin.firestore.Timestamp.fromMillis(ahora) }, { merge: true });
-    return true;
-  });
-  if (!enviar) return;
+  const s = await ref.get();
+  if (s.exists && s.data().autoRespuestaEn && s.data().autoRespuestaEn.toMillis() > Date.now() - 12 * H) return;
   const consultorio = await leerConsultorio(db);
   const num = String(consultorio.whatsapp || '');
   const texto = await watextos.respuesta(db, 'automatica', { whatsapp: num.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') });
-  return wa.enviarEnlace(de, texto, 'Escribir al consultorio', `https://wa.me/51${num}`);
+  await wa.enviarEnlace(de, texto, 'Escribir al consultorio', `https://wa.me/51${num}`);
+  // Solo se anota si salió bien: si falló, la próxima vez se vuelve a intentar.
+  await ref.set({ autoRespuestaEn: admin.firestore.Timestamp.now() }, { merge: true });
 }
 
 module.exports.leerPayload = leerPayload;
