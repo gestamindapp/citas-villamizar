@@ -5,7 +5,8 @@
 const { admin } = require('./firebase');
 const agenda = require('./agenda');
 const correo = require('./correo');
-const { leerTodo, cuandoTexto, urlBase } = require('./confirmacion');
+const { leerTodo, cuandoTexto, urlBase, whatsappActivo, anotarMensaje, firma } = require('./confirmacion');
+const wa = require('./whatsapp');
 const { leerConsultorio } = require('./consultorio');
 const { momento } = require('../../js/horario-recordatorios.js');
 
@@ -67,17 +68,33 @@ async function enviarRecordatorios(db, req) {
     try {
       const { info } = await leerTodo(db, d.id);
       const datos = { ...info, cuandoMayus: info.cuando.charAt(0).toUpperCase() + info.cuando.slice(1), cuandoRelativo: relativo(inicio, ahora) };
-      if (envio.correo && info.correo) {
+      let enviado = false, intentos = 0;
+      if (envio.correo && info.correo) try {
+        intentos++;
         const html = envio.botones
           ? correo.correoRecordatorio24(datos, { confirmar: `${base}/api/cita?t=${c.tokenGestion}&a=confirmar`, cancelar: `${base}/api/cita?t=${c.tokenGestion}&a=cancelar` })
           : correo.correoRecordatorio12(datos);
         await correo.enviar({ para: info.correo, nombre: 'Consultorio', asunto: `Recordatorio: tu cita es ${datos.cuandoRelativo}`, html });
+        enviado = true;
+      } catch (e) { res.errores.push(`${c.codigo} correo: ${e.message}`); }
+      if (envio.whatsapp && whatsappActivo(consultorio) && info.celularWa) {
+        try {
+          intentos++;
+          const cuerpo = [info.nombre, info.servicio, datos.cuandoRelativo, info.lugar || consultorio.nombre];
+          const msj = envio.botones
+            ? await wa.enviarPlantilla(info.celularWa, 'recordatorio_cita', { cuerpo, token: info.token, respuestas: ['confirmar', 'cancelar'].map((a) => `${a}.${d.id}.${firma(d.id, 'wa-' + a)}`) })
+            : await wa.enviarPlantilla(info.celularWa, 'recordatorio_aviso', { cuerpo, token: info.token });
+          await anotarMensaje(db, msj, d.id, 'recordatorio');
+          enviado = true;
+        } catch (e) { res.errores.push(`${c.codigo} WhatsApp: ${e.message}`); }
+      }
+      if (enviado) {
         res.enviados++;
         if (envio.botones) res.enviados24++; else res.enviados12++;
       }
-      // WhatsApp: se enviará aquí cuando esté conectado (Módulo 4).
-      cambios[`recordatorios.${envio.id}`] = info.correo && envio.correo ? marca : 'sin-correo';
-      await d.ref.update(cambios);
+      // Si se intentó y todo falló, no se marca: se reintenta en la próxima hora.
+      if (enviado || !intentos) cambios[`recordatorios.${envio.id}`] = enviado ? marca : 'sin-canal';
+      if (Object.keys(cambios).length) await d.ref.update(cambios);
     } catch (e) { res.errores.push(`${c.codigo}: ${e.message}`); }
   }
   if (res.errores.length) console.error('Recordatorios', res.errores);

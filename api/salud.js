@@ -5,6 +5,7 @@ const { leerConsultorio } = require('./_lib/consultorio');
 const cal = require('./_lib/calendario');
 const correo = require('./_lib/correo');
 const lector = require('./_lib/lector');
+const wa = require('./_lib/whatsapp');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -17,7 +18,7 @@ module.exports = async (req, res) => {
       leerConsultorio(db),
     ]);
     const calId = cal.calendarioId(consultorio.correoAvisos);
-    const [calendario, gmail, ocr] = await Promise.all([cal.probar(calId), correo.probar(), lector.probar()]);
+    const [calendario, gmail, ocr, whatsapp] = await Promise.all([cal.probar(calId), correo.probar(), lector.probar(), wa.probar()]);
     res.status(200).json({
       ok: true,
       firebase: 'conectado',
@@ -31,6 +32,8 @@ module.exports = async (req, res) => {
       calendario: calendario.ok ? 'conectado' : calendario.error,
       calendarioId: calId,
       ...(calendario.ok ? {} : { compartirCon: calendario.cuentaServicio }),
+      whatsapp: whatsapp.ok ? (consultorio.whatsappActivo ? 'activo' : 'conectado') : whatsapp.error,
+      ...(whatsapp.ok ? { whatsappNumero: whatsapp.numero } : {}),
       hora: new Date().toISOString(),
     });
   } catch (e) {

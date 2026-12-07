@@ -8,6 +8,7 @@ const correo = require('./correo');
 const cal = require('./calendario');
 const { leerConsultorio } = require('./consultorio');
 const { edadEn } = require('./paciente');
+const wa = require('./whatsapp');
 const Formato = require('../../js/formato.js');
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -54,6 +55,8 @@ async function leerTodo(db, id) {
     documento: `${p.tipoDoc && p.tipoDoc !== 'DNI' ? p.tipoDoc : 'DNI'} ${p.dni || ''}`,
     edad: p.fechaNacimiento ? edadEn(p.fechaNacimiento, agenda.fechaLima(Date.now())) : null,
     celular: String(p.celular || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'),
+    celularWa: p.celular || '',
+    token: c.tokenGestion || '',
     correo: p.correo || null,
     servicio: c.servicioNombre + (c.conConsulta ? ' + consulta' : ''),
     cuando: cuandoTexto(c.inicio.toMillis()),
@@ -87,6 +90,21 @@ function descripcionEvento(info, conPago) {
   ].filter(Boolean).join('\n');
 }
 
+// WhatsApp se usa solo cuando el doctor lo activa en el panel (y las variables de Meta están en Vercel).
+const whatsappActivo = (consultorio) => !!consultorio.whatsappActivo && wa.configurado();
+
+// Una línea con el pago, para el mensaje de WhatsApp.
+function lineaPago(c, info) {
+  if (c.pago && c.pago.metodo === 'saldo') return `Pagado con tu saldo a favor: S/ ${c.pago.monto}`;
+  if (c.pago) return `Abono recibido: S/ ${info.abono}${info.resto != null ? ` · Resto a pagar el día de la cita: S/ ${info.resto}` : ''}`;
+  return info.precio != null ? `Pago el día de la cita: S/ ${info.precio}` : 'Pago: en el consultorio';
+}
+
+// Guarda a qué cita pertenece cada mensaje, para saber después si llegó o no.
+async function anotarMensaje(db, msj, citaId, tipo) {
+  if (msj) await db.doc(`waMensajes/${msj}`).set({ citaId, tipo, en: admin.firestore.FieldValue.serverTimestamp() }).catch(() => {});
+}
+
 /**
  * Tras confirmar una cita. conPago: true si la paciente subió su abono (manda correo al doctor con la captura).
  * Devuelve { calendario, correoDoctor, correoPaciente } con true/false.
@@ -95,7 +113,7 @@ async function alConfirmar(db, id, { conPago, req } = {}) {
   const { c, pago, consultorio, info, ref, calId } = await leerTodo(db, id);
   const base = urlBase(req);
   const prev = c.avisos || {}; // al reintentar, no se repite lo que ya salió bien
-  const res = { calendario: !!c.gcalEventId, correoDoctor: !!prev.correoDoctor, correoPaciente: !!prev.correoPaciente };
+  const res = { calendario: !!c.gcalEventId, correoDoctor: !!prev.correoDoctor, correoPaciente: !!prev.correoPaciente, whatsappPaciente: !!prev.whatsappPaciente };
   const errores = [];
   const cambios = {};
 
@@ -139,10 +157,21 @@ async function alConfirmar(db, id, { conPago, req } = {}) {
     } catch (e) { errores.push('Correo a la paciente: ' + e.message); }
   }
 
+  if (whatsappActivo(consultorio) && info.celularWa && !res.whatsappPaciente) {
+    try {
+      const msj = await wa.enviarPlantilla(info.celularWa, 'cita_confirmada', {
+        cuerpo: [info.nombre, info.servicio, info.cuando, info.lugar || consultorio.nombre, lineaPago(c, info), info.codigo],
+        token: info.token,
+      });
+      await anotarMensaje(db, msj, id, 'confirmacion');
+      res.whatsappPaciente = true;
+    } catch (e) { errores.push('WhatsApp a la paciente: ' + e.message); }
+  }
+
   const marca = admin.firestore.FieldValue.serverTimestamp();
   await ref.update({
     ...cambios,
-    'avisos.calendario': res.calendario, 'avisos.correoDoctor': res.correoDoctor, 'avisos.correoPaciente': res.correoPaciente,
+    'avisos.calendario': res.calendario, 'avisos.correoDoctor': res.correoDoctor, 'avisos.correoPaciente': res.correoPaciente, 'avisos.whatsappPaciente': res.whatsappPaciente,
     'avisos.errores': errores, 'avisos.en': marca,
   });
   if (errores.length) console.error('Avisos de la cita', id, errores);
@@ -169,4 +198,4 @@ async function alCancelar(db, id, { pagoNoLlego } = {}) {
   }
 }
 
-module.exports = { leerTodo, enlaceCalendario, alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };
+module.exports = { whatsappActivo, anotarMensaje, leerTodo, enlaceCalendario, alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };

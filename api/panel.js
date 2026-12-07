@@ -5,6 +5,8 @@
 // POST {accion:'confirmar'|'cancelar'|'avisada', id}
 // POST {accion:'pago', id, revision:'recibido'|'no-llego'}
 // POST {accion:'consultorio', datos}
+// GET  ?vista=whatsapp              → conexión con Meta y estado de los mensajes aprobados
+// POST {accion:'whatsapp', op:'preparar'|'activar'|'desactivar'}
 // GET  ?mes=AAAA-MM                 → feriados del mes (con su estado) + bloqueos vigentes
 // POST {accion:'bloquear', desde, hasta, motivo}
 // POST {accion:'feriado', fecha, cerrado:true|false}
@@ -18,6 +20,7 @@ const { cargarOcupados } = require('./_lib/ocupacion');
 const { leerConsultorio, validarConsultorio } = require('./_lib/consultorio');
 const { edadEn } = require('./_lib/paciente');
 const { alConfirmar, alPagoRecibido, alCancelar } = require('./_lib/confirmacion');
+const wa = require('./_lib/whatsapp');
 
 function claveValida(req) {
   const esperada = process.env.ADMIN_CLAVE || '';
@@ -55,6 +58,12 @@ module.exports = async (req, res) => {
       const servicios = snap.docs.map((d) => ({ id: d.id, nombre: d.data().nombre, categoria: d.data().categoria, orden: d.data().orden || 0, activo: d.data().activo !== false, indicaciones: d.data().indicaciones || [] }))
         .sort((a, b) => a.orden - b.orden);
       return res.status(200).json({ ok: true, servicios });
+    }
+    if (req.method === 'GET' && req.query.vista === 'whatsapp') {
+      const consultorio = await leerConsultorio(db);
+      const conexion = await wa.probar();
+      const plantillas = conexion.ok ? await wa.estadoPlantillas().catch(() => null) : null;
+      return res.status(200).json({ ok: true, configurado: wa.configurado(), activo: !!consultorio.whatsappActivo, conexion, plantillas, webhook: !!process.env.WHATSAPP_VERIFY_TOKEN });
     }
     if (req.method === 'GET' && req.query.vista === 'captura') {
       const id = String(req.query.id || '');
@@ -170,6 +179,19 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true, indicaciones });
     }
 
+    if (body.accion === 'whatsapp') {
+      if (body.op === 'preparar') return res.status(200).json({ ok: true, ...(await wa.preparar()) });
+      if (body.op === 'activar' || body.op === 'desactivar') {
+        if (body.op === 'activar') {
+          const lista = await wa.estadoPlantillas();
+          if (lista.some((p) => p.estado !== 'APPROVED')) return res.status(409).json({ ok: false, error: 'Meta todavía no aprueba todos los mensajes.' });
+        }
+        await db.doc('config/consultorio').set({ whatsappActivo: body.op === 'activar', actualizadoEn: ahora }, { merge: true });
+        return res.status(200).json({ ok: true });
+      }
+      return res.status(400).json({ ok: false, error: 'Acción de WhatsApp no reconocida.' });
+    }
+
     if (body.accion === 'consultorio') {
       const { datos, error } = validarConsultorio(body.datos || {});
       if (error) return res.status(400).json({ ok: false, error });
@@ -225,6 +247,8 @@ async function listarCitas(db) {
       pago: c.pago ? { metodo: c.pago.metodo || 'yape-plin', monto: c.pago.monto, operacion: c.pago.operacion, revision: c.pago.revision, subidoEn: c.pago.subidoEn ? c.pago.subidoEn.toMillis() : null, alertas: c.pago.alertas || [], leida: !!c.pago.lectura } : null,
       correo: p.correo || null,
       asistencia: c.asistencia ? c.asistencia.estado : null,
+      asistenciaVia: c.asistencia ? c.asistencia.via || null : null,
+      whatsapp: c.whatsapp || null,
       canceladaPor: c.canceladaPor || null,
       abonoAFavor: c.abonoAFavor || 0,
       saldoUsado: c.saldoUsado || 0,
@@ -232,7 +256,7 @@ async function listarCitas(db) {
       recordatorios: Object.fromEntries(Object.entries(c.recordatorios || {})
         .filter(([, v]) => v && typeof v === 'object' && v.toMillis)
         .map(([k]) => [k.replace(/^correo/, '').replace(/^r/, ''), true])),
-      avisos: c.avisos ? { calendario: !!c.avisos.calendario, correoDoctor: !!c.avisos.correoDoctor, correoPaciente: !!c.avisos.correoPaciente, errores: c.avisos.errores || [] } : null,
+      avisos: c.avisos ? { calendario: !!c.avisos.calendario, correoDoctor: !!c.avisos.correoDoctor, correoPaciente: !!c.avisos.correoPaciente, whatsappPaciente: !!c.avisos.whatsappPaciente, errores: c.avisos.errores || [] } : null,
     });
   });
   const { nombre, direccion, referencia, mapsUrl, whatsapp, textoGeneral } = consultorio;

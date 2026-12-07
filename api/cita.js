@@ -4,11 +4,9 @@
 // GET  ?tarea=recordatorios              → envía los recordatorios que tocan (cada hora; no hace nada dos veces)
 const { admin, getDb } = require('./_lib/firebase');
 const { esc } = require('./_lib/correo');
-const correo = require('./_lib/correo');
-const { alCancelar, leerTodo, cuandoTexto, urlBase } = require('./_lib/confirmacion');
+const { cuandoTexto } = require('./_lib/confirmacion');
 const { enviarRecordatorios } = require('./_lib/recordatorios');
-
-const H = 3600000;
+const { regla: reglaCancelar, cancelarPorPaciente } = require('./_lib/cancelar');
 
 function pagina(titulo, cuerpo) {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(titulo)}</title>
@@ -53,9 +51,7 @@ module.exports = async (req, res) => {
     if (c.estado !== 'confirmada') return res.send(pagina('Cita', `<h1>Esta cita aún no está confirmada</h1>${resumen}${verCita}`));
     if (inicio <= ahora) return res.send(pagina('Cita', `<h1>La hora de esta cita ya pasó</h1>${resumen}`));
 
-    const horas = (inicio - ahora) / H;
-    const pagado = (c.pago && c.pago.metodo !== 'saldo' ? c.pago.monto || 0 : 0) + (c.saldoUsado || 0);
-    const aFavor = horas >= 24 ? pagado : 0;
+    const { pagado, aFavor } = reglaCancelar(c, ahora);
     const form = (clase, texto, extra = '') => `<form method="post" ${extra}><input type="hidden" name="t" value="${esc(t)}"><input type="hidden" name="a" value="${esc(a)}"><button class="${clase}" type="submit">${texto}</button></form>`;
 
     // ----- Confirmar asistencia -----
@@ -77,21 +73,7 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') {
       return res.send(pagina('¿Cancelar tu cita?', `<h1>¿Cancelar tu cita?</h1>${resumen}${regla}${form('rojo', 'Sí, cancelar mi cita')}<a class="btn gris" href="/?c=${encodeURIComponent(t)}">No, mantener mi cita</a>`));
     }
-    const ok = await db.runTransaction(async (tx) => {
-      const s = await tx.get(d.ref);
-      if (s.data().estado !== 'confirmada') return false;
-      const marca = admin.firestore.FieldValue.serverTimestamp();
-      tx.update(d.ref, { estado: 'cancelada', canceladaEn: marca, canceladaPor: 'paciente', motivoCancelacion: 'paciente', abonoAFavor: aFavor, 'asistencia.estado': 'cancelo' });
-      if (aFavor) tx.set(db.doc(`pacientes/${c.pacienteId}`), { saldo: admin.firestore.FieldValue.increment(aFavor) }, { merge: true });
-      return true;
-    });
-    if (ok) {
-      await alCancelar(db, d.id).catch((e) => console.error(e));
-      try {
-        const { info, consultorio } = await leerTodo(db, d.id);
-        await correo.enviar({ para: consultorio.correoAvisos, nombre: 'Citas · ' + consultorio.nombre, asunto: `Cancelada por la paciente · ${info.cuando} · ${info.paciente}`, html: correo.correoCancelo(info, { aFavor, panel: `${urlBase(req)}/panel` }) });
-      } catch (e) { console.error('Aviso de cancelación', e.message); }
-    }
+    await cancelarPorPaciente(db, d.ref, { via: 'correo', req });
     return res.send(pagina('Cita cancelada', `<h1>Tu cita fue cancelada</h1>${resumen}${aFavor ? `<div class="ok">Tienes <strong>S/ ${esc(aFavor)}</strong> a favor para tu próxima cita.</div>` : ''}<p class="s">Gracias por avisarnos con tiempo. La hora quedó libre para otra paciente.</p><a class="btn azul" href="/">Reservar otra cita</a>`));
   } catch (e) {
     console.error(e);

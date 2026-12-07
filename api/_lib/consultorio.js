@@ -25,6 +25,7 @@ const PREDETERMINADO = {
     { id: 'r12', activo: true, horas: 12, correo: true, whatsapp: true, botones: false },
   ],
   silencio: { desde: 21, hasta: 7 }, // no enviar entre las 21:00 y las 07:00
+  whatsappActivo: false,      // avisos por WhatsApp (se activa en el panel cuando Meta aprueba los mensajes)
 };
 const HORAS_RECORDATORIO = [1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72];
 
@@ -94,6 +95,7 @@ function validarConsultorio(b) {
     if (![19, 20, 21, 22, 23].includes(desde) || ![5, 6, 7, 8].includes(hasta)) return { error: 'Revisa el horario de silencio.' };
     datos.silencio = { desde, hasta };
   }
+  if (b.whatsappActivo !== undefined) datos.whatsappActivo = b.whatsappActivo === true;
   if (b.qrPago !== undefined) {
     if (b.qrPago === null) datos.qrPago = null;
     else if (typeof b.qrPago === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(b.qrPago) && b.qrPago.length < 450000) datos.qrPago = b.qrPago;
