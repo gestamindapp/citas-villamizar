@@ -1,5 +1,5 @@
 // Reprogramar: la paciente cambia la fecha y hora de su cita desde la app (mismo servicio, mismo abono, mismo código).
-// Reglas (decisión del doctor, 6-dic-2026): una sola vez por cita y hasta X horas antes (Panel › Consultorio, 24 h por defecto).
+// Reglas (decisión del doctor, 6-dic-2026): una sola vez por cita y hasta X horas antes (Panel › Consultorio, 12 h por defecto).
 const { admin } = require('./firebase');
 const agenda = require('./agenda');
 const correo = require('./correo');
@@ -14,7 +14,7 @@ const H = 3600000;
 
 // ¿Puede reprogramar ahora? { ok, motivo }
 function puedeReprogramar(c, consultorio = {}, ahora = Date.now()) {
-  const limite = Number(consultorio.reprogramarHastaHoras) || 24;
+  const limite = Number(consultorio.reprogramarHastaHoras) || 12;
   if (c.estado !== 'confirmada') return { ok: false, motivo: 'Solo se pueden cambiar citas confirmadas.' };
   if ((c.reprogramaciones || 0) >= 1) return { ok: false, motivo: 'Esta cita ya se cambió una vez. Para otro cambio, escríbenos por WhatsApp.' };
   if (c.inicio.toMillis() - ahora < limite * H) return { ok: false, motivo: `Solo se puede cambiar hasta ${limite} horas antes de la cita. Escríbenos por WhatsApp y te ayudamos.` };

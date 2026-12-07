@@ -621,7 +621,7 @@ async function cargarConsultorio() {
   $('cDir').value = c.direccion || ''; $('cRef').value = c.referencia || ''; $('cMaps').value = c.mapsUrl || '';
   $('cWa').value = c.whatsapp || ''; $('cTexto').value = c.textoGeneral || '';
   $('cPlazo').value = String(c.plazoConfirmarHoras); $('cMax').value = String(c.maxPendientesPorDoc);
-  $('cRepro').value = String(c.reprogramarHastaHoras || 24);
+  $('cRepro').value = String(c.reprogramarHastaHoras || 12);
   logoNuevo = undefined;
   pintarLogo(c.logo, c.nombre);
   $('cPagoNombre').value = c.pagoNombre || ''; $('cPagoCel').value = c.pagoCelular || '';
@@ -843,7 +843,7 @@ $('indGuardar').onclick = async () => {
 
 // ---------- WhatsApp ----------
 const ESTW = { APPROVED: 'Aprobado', PENDING: 'En revisión', IN_APPEAL: 'En revisión', REJECTED: 'Rechazado', PAUSED: 'Pausado', DISABLED: 'Desactivado', falta: 'Sin enviar' };
-const EJEMPLO = { nombre: 'María', servicio: 'Ecografía morfológica 5D', fecha: 'jueves 10 de diciembre, 9:30 a. m.', lugar: 'Av. Ejemplo 123', pago: 'abono de S/ 105 recibido · resto a pagar el día de la cita: S/ 245', codigo: 'VZ-4821', indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores', abono: '105', whatsapp: '970 472 115' };
+const EJEMPLO = { nombre: 'María', servicio: 'Ecografía morfológica 5D', fecha: 'jueves 10 de diciembre, 9:30 a. m.', lugar: 'Av. Ejemplo 123', pago: 'abono de S/ 105 recibido · resto a pagar el día de la cita: S/ 245', codigo: 'VZ-4821', indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores', abono: '105', whatsapp: '970 472 115', horas: '12' };
 let waDatos = null, waEdit = null;
 const etq = (e) => `[${e === 'codigo' ? 'código' : e}]`;
 async function cargarWhatsapp() {

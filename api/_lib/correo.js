@@ -120,7 +120,7 @@ function correoRecordatorio24(c, enlaces) {
     + boton(enlaces.cancelar, 'Necesito cancelar', '#a52f22', true)
     + (c.mapsUrl ? boton(c.mapsUrl, 'Cómo llegar (Google Maps)', AZUL, true) : '')
     + paraTuCita(c)
-    + parrafo(enlaces.reprogramar ? 'Puedes cambiar tu cita una sola vez, hasta 24 horas antes.' : `¿Prefieres cambiar de fecha? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
+    + parrafo(enlaces.reprogramar ? `Puedes cambiar tu cita una sola vez, hasta ${esc(enlaces.horas || 12)} horas antes.` : `¿Prefieres cambiar de fecha? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
   return marco(/^mañana/.test(c.cuandoRelativo) ? 'Mañana es tu cita' : /^hoy/.test(c.cuandoRelativo) ? 'Hoy es tu cita' : 'Recordatorio de tu cita', cuerpo);
 }
 

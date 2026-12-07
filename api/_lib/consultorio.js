@@ -25,7 +25,7 @@ const PREDETERMINADO = {
     { id: 'r12', activo: true, horas: 12, correo: true, whatsapp: true, botones: false },
   ],
   silencio: { desde: 21, hasta: 7 }, // no enviar entre las 21:00 y las 07:00
-  reprogramarHastaHoras: 24,  // la paciente puede cambiar su cita (una vez) hasta estas horas antes
+  reprogramarHastaHoras: 12,  // la paciente puede cambiar su cita (una vez) hasta estas horas antes
   whatsappActivo: false,      // avisos por WhatsApp (se activa en el panel cuando Meta aprueba los mensajes)
 };
 const HORAS_RECORDATORIO = [1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72];

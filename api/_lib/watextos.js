@@ -14,7 +14,7 @@ const ETIQUETAS = {
   nombre: 'María', servicio: 'Ecografía morfológica 5D', fecha: 'jueves 10 de diciembre, 9:30 a. m.',
   lugar: 'Av. Javier Prado Este 1234, San Isidro', pago: 'abono de S/ 105 recibido · resto a pagar el día de la cita: S/ 245',
   codigo: 'VZ-4821', indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores • Llega 15 minutos antes y trae tu DNI',
-  abono: '105', whatsapp: '970 472 115',
+  abono: '105', whatsapp: '970 472 115', horas: '12',
 };
 
 // Mensajes automáticos. Los botones son fijos (no se editan).
@@ -43,7 +43,7 @@ const PLANTILLAS = {
 const RESPUESTAS = {
   gracias: { titulo: 'Gracias por confirmar', etiquetas: ['nombre', 'servicio', 'fecha', 'codigo'], texto: '¡Gracias, [nombre]! Te esperamos el [fecha].' },
   reprogramar: { titulo: 'Reprogramar: elegir nueva hora', etiquetas: ['nombre', 'servicio', 'fecha', 'codigo', 'abono'], texto: 'Claro, [nombre]. Elige otro día y hora para tu *[servicio]*. Tu abono pasa a la nueva cita.\n\nPuedes cambiarla *una sola vez*.' },
-  reprogramarNo: { titulo: 'Reprogramar: ya no se puede', etiquetas: ['nombre', 'fecha', 'whatsapp'], texto: 'Tu cita ya no se puede cambiar por aquí: solo se puede hasta 24 horas antes y una sola vez. Escríbenos al *[whatsapp]* y te ayudamos.' },
+  reprogramarNo: { titulo: 'Reprogramar: ya no se puede', etiquetas: ['nombre', 'fecha', 'whatsapp', 'horas'], texto: 'Tu cita ya no se puede cambiar por aquí: solo se puede hasta [horas] horas antes y una sola vez. Escríbenos al *[whatsapp]* y te ayudamos.' },
   reprogramada: { titulo: 'Reprogramar: cita cambiada', etiquetas: ['nombre', 'servicio', 'fecha', 'codigo'], texto: 'Listo, [nombre]. Tu cita cambió a:\n\n*[fecha]*\n[servicio]\nCódigo: [código] (el mismo)' },
   cancelarConFavor: { titulo: 'Cancelar: con 24 h o más', etiquetas: ['nombre', 'fecha', 'abono'], texto: 'Entendido. Como faltan *más de 24 horas*, tu abono de S/ [abono] queda *a tu favor* para tu próxima cita.\n\n¿Confirmas que quieres cancelar tu cita del [fecha]?' },
   cancelarSinFavor: { titulo: 'Cancelar: con menos de 24 h', etiquetas: ['nombre', 'fecha', 'abono'], texto: 'Faltan *menos de 24 horas* para tu cita. Según la regla que aceptaste al pagar, el abono de S/ [abono] no se devuelve.\n\n¿Igual quieres cancelar tu cita del [fecha]?' },

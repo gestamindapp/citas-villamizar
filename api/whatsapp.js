@@ -97,7 +97,7 @@ async function responderBoton(db, de, { a, id }, req) {
 
   if (a === 'reprogramar') {
     const { pagado } = regla(c);
-    if (!puedeReprogramar(c, consultorio).ok) return wa.enviarEnlace(de, await texto('reprogramarNo'), 'Escribir al consultorio', `https://wa.me/51${consultorio.whatsapp}`);
+    if (!puedeReprogramar(c, consultorio).ok) return wa.enviarEnlace(de, await texto('reprogramarNo', { horas: Number(consultorio.reprogramarHastaHoras) || 12 }), 'Escribir al consultorio', `https://wa.me/51${consultorio.whatsapp}`);
     return wa.enviarEnlace(de, await texto('reprogramar', { abono: pagado }), 'Elegir nueva hora', `${wa.base()}/?c=${c.tokenGestion}&r=1`);
   }
 

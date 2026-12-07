@@ -98,7 +98,7 @@ async function enviarRecordatorios(db, req) {
       if (envio.correo && info.correo) try {
         intentos++;
         const html = envio.botones
-          ? correo.correoRecordatorio24(datos, { confirmar: `${base}/api/cita?t=${c.tokenGestion}&a=confirmar`, cancelar: `${base}/api/cita?t=${c.tokenGestion}&a=cancelar`, reprogramar: puedeReprogramar(c, consultorio).ok ? `${base}/?c=${c.tokenGestion}&r=1` : null })
+          ? correo.correoRecordatorio24(datos, { confirmar: `${base}/api/cita?t=${c.tokenGestion}&a=confirmar`, cancelar: `${base}/api/cita?t=${c.tokenGestion}&a=cancelar`, reprogramar: puedeReprogramar(c, consultorio).ok ? `${base}/?c=${c.tokenGestion}&r=1` : null, horas: consultorio.reprogramarHastaHoras })
           : correo.correoRecordatorio12(datos);
         await correo.enviar({ para: info.correo, nombre: 'Consultorio', asunto: `Recordatorio: tu cita es ${datos.cuandoRelativo}`, html });
         enviado = true;
