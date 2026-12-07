@@ -33,59 +33,22 @@ function numero(cel) {
 const limpio = (v, max = 300) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim().slice(0, max) || '-';
 
 // ---------------------------------------------------------------- Plantillas
-// Textos fijos (los aprueba Meta). Lo que cambia por cita va en {{1}}, {{2}}…
-const PIE = 'Este número solo envía avisos.';
-const EJEMPLO_TOKEN = 'ejemplo1234567890abcdef';
-function plantillas() {
-  const verCita = (texto) => ({ type: 'URL', text: texto, url: `${base()}/?c={{1}}`, example: [`${base()}/?c=${EJEMPLO_TOKEN}`] });
-  return [
-    {
-      name: 'cita_confirmada', language: 'es', category: 'UTILITY',
-      components: [
-        { type: 'BODY', text: 'Hola, {{1}}. Tu cita está confirmada.\n\n*{{2}}*\n{{3}}\n{{4}}\n\n{{5}}\nCódigo: {{6}}\n\nTe esperamos.',
-          example: { body_text: [['María Elena', 'Ecografía morfológica 5D', 'jueves 10 de diciembre, 9:30 a. m.', 'Av. Javier Prado Este 1234, San Isidro', 'Abono recibido: S/ 105 · Resto a pagar el día de la cita: S/ 245', 'VZ-4821']] } },
-        { type: 'FOOTER', text: PIE },
-        { type: 'BUTTONS', buttons: [verCita('Ver mi cita e indicaciones')] },
-      ],
-    },
-    {
-      name: 'recordatorio_cita', language: 'es', category: 'UTILITY',
-      components: [
-        { type: 'BODY', text: 'Hola, {{1}}. Te recordamos tu cita de *{{2}}*:\n{{3}}\n\nLugar: {{4}}\n\n¿Asistirás?',
-          example: { body_text: [['María Elena', 'Ecografía morfológica 5D', 'mañana a las 9:30 a. m.', 'Av. Javier Prado Este 1234, San Isidro']] } },
-        { type: 'FOOTER', text: PIE },
-        { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Sí, asistiré' }, { type: 'QUICK_REPLY', text: 'Necesito cancelar' }, verCita('Ver indicaciones')] },
-      ],
-    },
-    {
-      name: 'recordatorio_aviso', language: 'es', category: 'UTILITY',
-      components: [
-        { type: 'BODY', text: 'Hola, {{1}}. Te recordamos tu cita de *{{2}}*:\n{{3}}\n\nLugar: {{4}}\n\nRevisa las indicaciones antes de venir.',
-          example: { body_text: [['María Elena', 'Ecografía morfológica 5D', 'hoy a las 9:30 a. m.', 'Av. Javier Prado Este 1234, San Isidro']] } },
-        { type: 'FOOTER', text: PIE },
-        { type: 'BUTTONS', buttons: [verCita('Ver indicaciones')] },
-      ],
-    },
-  ];
-}
-const NOMBRES = plantillas().map((p) => p.name);
+// Los textos y las versiones viven en watextos.js. Aquí solo se habla con Meta.
 
-// Envía una plantilla. cuerpo: textos de {{1}}, {{2}}…; token: va al final del enlace "Ver mi cita";
-// respuestas: payload de cada botón de respuesta rápida (en orden).
-async function enviarPlantilla(cel, nombre, { cuerpo = [], token, respuestas = [] } = {}) {
+// Envía una plantilla ya aprobada. v: versión { nombre, botones:[{tipo:'URL'|'QUICK_REPLY'}] }.
+// params: textos de {{1}}, {{2}}…; token: va al final del enlace "Ver mi cita"; respuestas: payload de cada respuesta rápida.
+async function enviarPlantilla(cel, v, { params = [], token, respuestas = [] } = {}) {
   const to = numero(cel);
   if (!to) throw new Error('El celular de la paciente no es válido para WhatsApp.');
-  const def = plantillas().find((p) => p.name === nombre);
-  const botones = (def.components.find((c) => c.type === 'BUTTONS') || { buttons: [] }).buttons;
-  const components = [{ type: 'body', parameters: cuerpo.map((t) => ({ type: 'text', text: limpio(t) })) }];
+  const components = [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: limpio(t, 900) })) }];
   let rapida = 0;
-  botones.forEach((b, i) => {
-    if (b.type === 'URL' && token) components.push({ type: 'button', sub_type: 'url', index: String(i), parameters: [{ type: 'text', text: token }] });
-    if (b.type === 'QUICK_REPLY') components.push({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: respuestas[rapida++] || 'nada' }] });
+  (v.botones || []).forEach((b, i) => {
+    if (b.tipo === 'URL' && token) components.push({ type: 'button', sub_type: 'url', index: String(i), parameters: [{ type: 'text', text: token }] });
+    if (b.tipo === 'QUICK_REPLY') components.push({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: respuestas[rapida++] || 'nada' }] });
   });
   const d = await api(`${process.env.WHATSAPP_PHONE_ID}/messages`, {
     method: 'POST',
-    body: { messaging_product: 'whatsapp', to, type: 'template', template: { name: nombre, language: { code: 'es' }, components } },
+    body: { messaging_product: 'whatsapp', to, type: 'template', template: { name: v.nombre, language: { code: 'es' }, components } },
   });
   return d.messages && d.messages[0] && d.messages[0].id;
 }
@@ -112,28 +75,16 @@ async function probar() {
   } catch (e) { return { ok: false, error: e.message }; }
 }
 
-// Estado de cada plantilla en Meta: APPROVED, PENDING, REJECTED o "falta" (aún no se envió).
+// Plantillas que existen en Meta: { nombre: { estado: APPROVED|PENDING|REJECTED|PAUSED…, motivo } }
 async function estadoPlantillas() {
-  const d = await api(`${process.env.WHATSAPP_WABA_ID}/message_templates?fields=name,status,language,rejected_reason&limit=100`);
-  const hay = (d.data || []).filter((t) => NOMBRES.includes(t.name));
-  return NOMBRES.map((n) => {
-    const t = hay.find((x) => x.name === n);
-    return { nombre: n, estado: t ? t.status : 'falta', motivo: t && t.rejected_reason && t.rejected_reason !== 'NONE' ? t.rejected_reason : null };
-  });
-}
-
-// Conecta la cuenta a la app (para recibir las respuestas) y envía a Meta las plantillas que falten.
-async function preparar() {
-  const res = { suscrita: false, creadas: [], errores: [] };
-  try { await api(`${process.env.WHATSAPP_WABA_ID}/subscribed_apps`, { method: 'POST' }); res.suscrita = true; }
-  catch (e) { res.errores.push(e.message); }
-  const actuales = await estadoPlantillas();
-  for (const p of plantillas()) {
-    if (actuales.find((a) => a.nombre === p.name).estado !== 'falta') continue;
-    try { await api(`${process.env.WHATSAPP_WABA_ID}/message_templates`, { method: 'POST', body: p }); res.creadas.push(p.name); }
-    catch (e) { res.errores.push(`${p.name}: ${e.message}`); }
-  }
+  const d = await api(`${process.env.WHATSAPP_WABA_ID}/message_templates?fields=name,status,rejected_reason&limit=200`);
+  const res = {};
+  for (const t of d.data || []) res[t.name] = { estado: t.status, motivo: t.rejected_reason && t.rejected_reason !== 'NONE' ? t.rejected_reason : null };
   return res;
 }
+const crearPlantilla = (def) => api(`${process.env.WHATSAPP_WABA_ID}/message_templates`, { method: 'POST', body: def });
+const borrarPlantilla = (nombre) => api(`${process.env.WHATSAPP_WABA_ID}/message_templates?name=${encodeURIComponent(nombre)}`, { method: 'DELETE' });
+// Conecta la cuenta de WhatsApp a la app (para recibir las respuestas de las pacientes).
+const suscribir = () => api(`${process.env.WHATSAPP_WABA_ID}/subscribed_apps`, { method: 'POST' });
 
-module.exports = { configurado, numero, limpio, plantillas, NOMBRES, enviarPlantilla, enviarTexto, enviarBotones, enviarEnlace, probar, estadoPlantillas, preparar };
+module.exports = { configurado, numero, limpio, base, enviarPlantilla, enviarTexto, enviarBotones, enviarEnlace, probar, estadoPlantillas, crearPlantilla, borrarPlantilla, suscribir };

@@ -5,7 +5,9 @@
 const { admin } = require('./firebase');
 const agenda = require('./agenda');
 const correo = require('./correo');
-const { leerTodo, cuandoTexto, urlBase, whatsappActivo, anotarMensaje, firma } = require('./confirmacion');
+const { leerTodo, cuandoTexto, urlBase, whatsappActivo, anotarMensaje, firma, valoresWa } = require('./confirmacion');
+const watextos = require('./watextos');
+const { puedeReprogramar } = require('./reprogramar');
 const wa = require('./whatsapp');
 const { leerConsultorio } = require('./consultorio');
 const { momento } = require('../../js/horario-recordatorios.js');
@@ -21,6 +23,30 @@ function relativo(inicioMs, ahora) {
   const dia = agenda.fechaLima(inicioMs), hoy = agenda.fechaLima(ahora);
   const hora = cuandoTexto(inicioMs).split(', ')[1];
   return `${dia === hoy ? 'hoy' : dia === agenda.sumarDias(hoy, 1) ? 'mañana' : 'el ' + cuandoTexto(inicioMs).split(',')[0]} a las ${hora}`;
+}
+
+// Indicaciones del servicio + texto general en un solo párrafo (Meta no acepta saltos de línea en un dato).
+function indicacionesEnLinea(info, consultorio, max = 450) {
+  const partes = [];
+  for (const i of [...(info.indicaciones || []), ...(consultorio.textoGeneral ? [{ texto: consultorio.textoGeneral }] : [])]) {
+    const lineas = String(i.texto || '').split('\n').map((l) => l.replace(/^\s*[-•]\s*/, '').replace(/[*_]/g, '').trim()).filter(Boolean);
+    partes.push(...lineas.map((l) => l.replace(/[.;:]$/, '')));
+  }
+  let t = partes.join(' • ') || 'Revisa las indicaciones en el enlace de abajo';
+  if (t.length > max) t = t.slice(0, max).replace(/\s+\S*$/, '') + '… (ver todo en el enlace)';
+  return t;
+}
+// Completas y con formato, para mandarlas como mensaje libre.
+function indicacionesCompletas(info, consultorio) {
+  const bloques = (info.indicaciones || []).map((i) => `*${i.titulo}*\n${i.texto}`);
+  if (consultorio.textoGeneral) bloques.push(`*Para todas las citas*\n${consultorio.textoGeneral}`);
+  return `Indicaciones para tu cita de *${info.servicio}*:\n\n${bloques.join('\n\n')}`.slice(0, 4000);
+}
+async function ventanaAbierta(db, cel) {
+  const n = wa.numero(cel);
+  if (!n) return false;
+  const s = await db.doc(`waContactos/${n}`).get();
+  return s.exists && s.data().ultimoEn && s.data().ultimoEn.toMillis() > Date.now() - 23 * H;
 }
 
 async function enviarRecordatorios(db, req) {
@@ -72,7 +98,7 @@ async function enviarRecordatorios(db, req) {
       if (envio.correo && info.correo) try {
         intentos++;
         const html = envio.botones
-          ? correo.correoRecordatorio24(datos, { confirmar: `${base}/api/cita?t=${c.tokenGestion}&a=confirmar`, cancelar: `${base}/api/cita?t=${c.tokenGestion}&a=cancelar` })
+          ? correo.correoRecordatorio24(datos, { confirmar: `${base}/api/cita?t=${c.tokenGestion}&a=confirmar`, cancelar: `${base}/api/cita?t=${c.tokenGestion}&a=cancelar`, reprogramar: puedeReprogramar(c, consultorio).ok ? `${base}/?c=${c.tokenGestion}&r=1` : null })
           : correo.correoRecordatorio12(datos);
         await correo.enviar({ para: info.correo, nombre: 'Consultorio', asunto: `Recordatorio: tu cita es ${datos.cuandoRelativo}`, html });
         enviado = true;
@@ -80,10 +106,14 @@ async function enviarRecordatorios(db, req) {
       if (envio.whatsapp && whatsappActivo(consultorio) && info.celularWa) {
         try {
           intentos++;
-          const cuerpo = [info.nombre, info.servicio, datos.cuandoRelativo, info.lugar || consultorio.nombre];
+          const valores = valoresWa(c, info, consultorio, { fecha: datos.cuandoRelativo, indicaciones: indicacionesEnLinea(info, consultorio) });
           const msj = envio.botones
-            ? await wa.enviarPlantilla(info.celularWa, 'recordatorio_cita', { cuerpo, token: info.token, respuestas: ['confirmar', 'cancelar'].map((a) => `${a}.${d.id}.${firma(d.id, 'wa-' + a)}`) })
-            : await wa.enviarPlantilla(info.celularWa, 'recordatorio_aviso', { cuerpo, token: info.token });
+            ? await watextos.enviar(db, 'recordatorio', info.celularWa, valores, { token: info.token, respuestas: ['confirmar', 'reprogramar', 'cancelar'].map((a) => `${a}.${d.id}.${firma(d.id, 'wa-' + a)}`) })
+            : await watextos.enviar(db, 'aviso', info.celularWa, valores, { token: info.token });
+          // Si la paciente escribió en las últimas 24 h, WhatsApp deja mandarle texto libre: van las indicaciones completas.
+          if (!envio.botones && await ventanaAbierta(db, info.celularWa)) {
+            await wa.enviarTexto(wa.numero(info.celularWa), indicacionesCompletas(info, consultorio)).catch((e) => res.errores.push(`${c.codigo} indicaciones: ${e.message}`));
+          }
           await anotarMensaje(db, msj, d.id, 'recordatorio');
           enviado = true;
         } catch (e) { res.errores.push(`${c.codigo} WhatsApp: ${e.message}`); }
@@ -101,4 +131,4 @@ async function enviarRecordatorios(db, req) {
   return res;
 }
 
-module.exports = { enviarRecordatorios, momento12, relativo };
+module.exports = { enviarRecordatorios, momento12, relativo, indicacionesEnLinea, indicacionesCompletas, ventanaAbierta };

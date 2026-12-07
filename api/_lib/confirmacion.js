@@ -9,6 +9,7 @@ const cal = require('./calendario');
 const { leerConsultorio } = require('./consultorio');
 const { edadEn } = require('./paciente');
 const wa = require('./whatsapp');
+const watextos = require('./watextos');
 const Formato = require('../../js/formato.js');
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -95,9 +96,14 @@ const whatsappActivo = (consultorio) => !!consultorio.whatsappActivo && wa.confi
 
 // Una línea con el pago, para el mensaje de WhatsApp.
 function lineaPago(c, info) {
-  if (c.pago && c.pago.metodo === 'saldo') return `Pagado con tu saldo a favor: S/ ${c.pago.monto}`;
-  if (c.pago) return `Abono recibido: S/ ${info.abono}${info.resto != null ? ` · Resto a pagar el día de la cita: S/ ${info.resto}` : ''}`;
-  return info.precio != null ? `Pago el día de la cita: S/ ${info.precio}` : 'Pago: en el consultorio';
+  if (c.pago && c.pago.metodo === 'saldo') return `cubierto con tu saldo a favor (S/ ${info.saldoUsado})${info.resto ? ` · resto a pagar el día de la cita: S/ ${info.resto}` : ''}`;
+  if (c.pago) return `abono de S/ ${info.abono} recibido${info.resto != null ? ` · resto a pagar el día de la cita: S/ ${info.resto}` : ''}`;
+  return info.precio != null ? `S/ ${info.precio} el día de la cita` : 'en el consultorio';
+}
+
+// Valores de las etiquetas [nombre], [servicio]… para los mensajes de WhatsApp.
+function valoresWa(c, info, consultorio, extra = {}) {
+  return { nombre: info.nombre, servicio: info.servicio, fecha: info.cuando, lugar: info.lugar || consultorio.nombre, pago: lineaPago(c, info), codigo: info.codigo, ...extra };
 }
 
 // Guarda a qué cita pertenece cada mensaje, para saber después si llegó o no.
@@ -159,10 +165,7 @@ async function alConfirmar(db, id, { conPago, req } = {}) {
 
   if (whatsappActivo(consultorio) && info.celularWa && !res.whatsappPaciente) {
     try {
-      const msj = await wa.enviarPlantilla(info.celularWa, 'cita_confirmada', {
-        cuerpo: [info.nombre, info.servicio, info.cuando, info.lugar || consultorio.nombre, lineaPago(c, info), info.codigo],
-        token: info.token,
-      });
+      const msj = await watextos.enviar(db, 'confirmacion', info.celularWa, valoresWa(c, info, consultorio), { token: info.token });
       await anotarMensaje(db, msj, id, 'confirmacion');
       res.whatsappPaciente = true;
     } catch (e) { errores.push('WhatsApp a la paciente: ' + e.message); }
@@ -198,4 +201,4 @@ async function alCancelar(db, id, { pagoNoLlego } = {}) {
   }
 }
 
-module.exports = { whatsappActivo, anotarMensaje, leerTodo, enlaceCalendario, alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };
+module.exports = { whatsappActivo, anotarMensaje, valoresWa, lineaPago, leerTodo, enlaceCalendario, alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };

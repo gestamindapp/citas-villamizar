@@ -25,6 +25,7 @@ const PREDETERMINADO = {
     { id: 'r12', activo: true, horas: 12, correo: true, whatsapp: true, botones: false },
   ],
   silencio: { desde: 21, hasta: 7 }, // no enviar entre las 21:00 y las 07:00
+  reprogramarHastaHoras: 24,  // la paciente puede cambiar su cita (una vez) hasta estas horas antes
   whatsappActivo: false,      // avisos por WhatsApp (se activa en el panel cuando Meta aprueba los mensajes)
 };
 const HORAS_RECORDATORIO = [1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72];
@@ -94,6 +95,11 @@ function validarConsultorio(b) {
     const desde = Number(b.silencio && b.silencio.desde), hasta = Number(b.silencio && b.silencio.hasta);
     if (![19, 20, 21, 22, 23].includes(desde) || ![5, 6, 7, 8].includes(hasta)) return { error: 'Revisa el horario de silencio.' };
     datos.silencio = { desde, hasta };
+  }
+  if (b.reprogramarHastaHoras !== undefined) {
+    const h = Number(b.reprogramarHastaHoras);
+    if (![6, 12, 24, 48].includes(h)) return { error: 'Elige hasta cuántas horas antes se puede reprogramar.' };
+    datos.reprogramarHastaHoras = h;
   }
   if (b.whatsappActivo !== undefined) datos.whatsappActivo = b.whatsappActivo === true;
   if (b.qrPago !== undefined) {

@@ -7,6 +7,8 @@
 // POST {accion:'consultorio', datos}
 // GET  ?vista=whatsapp              → conexión con Meta y estado de los mensajes aprobados
 // POST {accion:'whatsapp', op:'preparar'|'activar'|'desactivar'}
+// POST {accion:'whatsapp', op:'plantilla', clave, texto}  → nueva versión del mensaje automático (Meta la revisa)
+// POST {accion:'whatsapp', op:'respuesta', clave, texto}  → respuesta libre (cambia al instante)
 // GET  ?mes=AAAA-MM                 → feriados del mes (con su estado) + bloqueos vigentes
 // POST {accion:'bloquear', desde, hasta, motivo}
 // POST {accion:'feriado', fecha, cerrado:true|false}
@@ -21,6 +23,7 @@ const { leerConsultorio, validarConsultorio } = require('./_lib/consultorio');
 const { edadEn } = require('./_lib/paciente');
 const { alConfirmar, alPagoRecibido, alCancelar } = require('./_lib/confirmacion');
 const wa = require('./_lib/whatsapp');
+const watextos = require('./_lib/watextos');
 
 function claveValida(req) {
   const esperada = process.env.ADMIN_CLAVE || '';
@@ -62,8 +65,8 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && req.query.vista === 'whatsapp') {
       const consultorio = await leerConsultorio(db);
       const conexion = await wa.probar();
-      const plantillas = conexion.ok ? await wa.estadoPlantillas().catch(() => null) : null;
-      return res.status(200).json({ ok: true, configurado: wa.configurado(), activo: !!consultorio.whatsappActivo, conexion, plantillas, webhook: !!process.env.WHATSAPP_VERIFY_TOKEN });
+      const textos = await watextos.vistaPanel(db);
+      return res.status(200).json({ ok: true, configurado: wa.configurado(), activo: !!consultorio.whatsappActivo, conexion, ...textos, webhook: !!process.env.WHATSAPP_VERIFY_TOKEN });
     }
     if (req.method === 'GET' && req.query.vista === 'captura') {
       const id = String(req.query.id || '');
@@ -180,12 +183,19 @@ module.exports = async (req, res) => {
     }
 
     if (body.accion === 'whatsapp') {
-      if (body.op === 'preparar') return res.status(200).json({ ok: true, ...(await wa.preparar()) });
+      if (body.op === 'preparar') return res.status(200).json({ ok: true, ...(await watextos.preparar(db)) });
+      if (body.op === 'plantilla' || body.op === 'respuesta') {
+        const k = String(body.clave || '');
+        try {
+          if (body.op === 'plantilla') {
+            if (!watextos.PLANTILLAS[k]) return res.status(400).json({ ok: false, error: 'Mensaje no reconocido.' });
+            await watextos.nuevaVersion(db, k, body.texto);
+          } else await watextos.guardarRespuesta(db, k, body.texto);
+        } catch (e) { return res.status(400).json({ ok: false, error: e.message }); }
+        return res.status(200).json({ ok: true, ...(await watextos.vistaPanel(db)) });
+      }
       if (body.op === 'activar' || body.op === 'desactivar') {
-        if (body.op === 'activar') {
-          const lista = await wa.estadoPlantillas();
-          if (lista.some((p) => p.estado !== 'APPROVED')) return res.status(409).json({ ok: false, error: 'Meta todavía no aprueba todos los mensajes.' });
-        }
+        if (body.op === 'activar' && !(await watextos.todasAprobadas(db))) return res.status(409).json({ ok: false, error: 'Meta todavía no aprueba todos los mensajes automáticos.' });
         await db.doc('config/consultorio').set({ whatsappActivo: body.op === 'activar', actualizadoEn: ahora }, { merge: true });
         return res.status(200).json({ ok: true });
       }
@@ -249,6 +259,9 @@ async function listarCitas(db) {
       asistencia: c.asistencia ? c.asistencia.estado : null,
       asistenciaVia: c.asistencia ? c.asistencia.via || null : null,
       whatsapp: c.whatsapp || null,
+      reprogramada: (c.reprogramaciones || 0) > 0,
+      inicioAnterior: c.inicioAnterior ? c.inicioAnterior.toMillis() : null,
+      canceladaVia: c.canceladaVia || null,
       canceladaPor: c.canceladaPor || null,
       abonoAFavor: c.abonoAFavor || 0,
       saldoUsado: c.saldoUsado || 0,

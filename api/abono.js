@@ -2,6 +2,7 @@
 // GET  ?t=<token>  → estado de la cita y datos para pagar (QR, monto, regla de cancelación)
 // POST { t, captura:'data:image/…', operacion, correo, acepto:true } → confirma la cita
 // POST { accion:'leer', t, captura } → lee la captura (n.º de operación, monto, fecha) para llenar el formulario
+// POST { accion:'reprogramar', t, fecha, hora } → cambia la fecha y hora de una cita confirmada (una sola vez)
 const { admin, getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
 const pac = require('./_lib/paciente');
@@ -9,6 +10,7 @@ const { cargarOcupados, ts } = require('./_lib/ocupacion');
 const { leerConsultorio, publico, pagoPublico } = require('./_lib/consultorio');
 const { alConfirmar } = require('./_lib/confirmacion');
 const lector = require('./_lib/lector');
+const repro = require('./_lib/reprogramar');
 
 class Aviso extends Error {
   constructor(msg, estado = 400, codigo = null) { super(msg); this.estado = estado; this.codigo = codigo; }
@@ -21,8 +23,9 @@ async function buscarCita(db, t) {
   return snap.docs[0];
 }
 
-function vista(d, ahora) {
+function vista(d, ahora, consultorio) {
   const c = d.data();
+  const rep = repro.puedeReprogramar(c, consultorio, ahora);
   const estado = c.estado === 'pendiente' && !agenda.ocupa(c, ahora) ? 'vencida' : c.estado;
   const inicio = c.inicio.toMillis();
   return {
@@ -42,6 +45,11 @@ function vista(d, ahora) {
     celular: c.paciente.celular,
     eg: c.eg || null,
     pagado: !!c.pago,
+    servicioId: c.servicioId,
+    reprogramable: rep.ok,
+    motivoNoReprogramable: rep.ok ? null : rep.motivo,
+    reprogramada: (c.reprogramaciones || 0) > 0,
+    inicioAnterior: c.inicioAnterior ? c.inicioAnterior.toMillis() : null,
   };
 }
 
@@ -55,7 +63,7 @@ module.exports = async (req, res) => {
       const [d, consultorio] = await Promise.all([buscarCita(db, req.query.t), leerConsultorio(db)]);
       const servSnap = await db.doc(`servicios/${d.data().servicioId}`).get();
       return res.status(200).json({
-        ok: true, cita: { ...vista(d, ahora), indicaciones: servSnap.exists ? servSnap.data().indicaciones || [] : [] },
+        ok: true, cita: { ...vista(d, ahora, consultorio), indicaciones: servSnap.exists ? servSnap.data().indicaciones || [] : [] },
         consultorio: publico(consultorio), pago: pagoPublico(consultorio),
       });
     }
@@ -83,6 +91,15 @@ module.exports = async (req, res) => {
       const avisos = lector.comparar(leido, { abono: c.abono, nombre: consultorio.pagoNombre, hoy, ayer })
         .filter((a) => /dice S\/|no de hoy|nombre del consultorio/.test(a)); // a la paciente solo lo que puede revisar
       return res.status(200).json({ ok: true, lectura: { operacion: leido.operacion, monto: leido.monto, fecha: leido.fecha, nombreOk: !avisos.some((a) => a.includes('nombre')) }, avisos });
+    }
+
+    if (b.accion === 'reprogramar') {
+      const d = await buscarCita(db, b.t);
+      try { await repro.reprogramar(db, d, b.fecha, b.hora, { req }); }
+      catch (e) { if (e instanceof repro.Aviso) throw new Aviso(e.message, e.estado, e.codigo); throw e; }
+      const [d2, consultorio] = await Promise.all([d.ref.get(), leerConsultorio(db)]);
+      const servSnap = await db.doc(`servicios/${d2.data().servicioId}`).get();
+      return res.status(200).json({ ok: true, cita: { ...vista(d2, Date.now(), consultorio), indicaciones: servSnap.exists ? servSnap.data().indicaciones || [] : [] }, consultorio: publico(consultorio), pago: pagoPublico(consultorio) });
     }
 
     if (b.acepto !== true) throw new Aviso('Marca la casilla "Entiendo y acepto" la regla de cancelación.');
@@ -148,7 +165,7 @@ module.exports = async (req, res) => {
     const [d2, consultorio] = await Promise.all([ref.get(), leerConsultorio(db)]);
     const servSnap = await db.doc(`servicios/${d2.data().servicioId}`).get();
     res.status(200).json({
-      ok: true, cita: { ...vista(d2, Date.now()), indicaciones: servSnap.exists ? servSnap.data().indicaciones || [] : [] },
+      ok: true, cita: { ...vista(d2, Date.now(), consultorio), indicaciones: servSnap.exists ? servSnap.data().indicaciones || [] : [] },
       consultorio: publico(consultorio),
     });
   } catch (e) {

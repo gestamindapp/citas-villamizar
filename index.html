@@ -340,6 +340,7 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
       <div id="cFilas"></div>
     </section>
     <a class="btn" id="cCal" target="_blank" rel="noopener" style="margin-bottom:10px">Guardar en mi calendario</a>
+    <button type="button" class="btn2 ancho" id="cRepro" style="width:100%;margin-bottom:10px" hidden>Cambiar fecha u hora</button>
     <a class="btn2 ancho" id="cMaps" target="_blank" rel="noopener" hidden>Cómo llegar (Google Maps)</a>
     <section class="card" style="margin-top:14px">
       <p class="paso">Para tu cita</p>
@@ -350,6 +351,28 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
       ¿Tienes dudas o necesitas un cambio? Escríbenos
     </a>
     <p style="text-align:center;margin-top:16px"><button type="button" class="link otraCita">Reservar otra cita</button></p>
+  </div>
+
+  <!-- 6b. Reprogramar (cambiar fecha y hora, una sola vez) -->
+  <div data-vista="reprog" hidden>
+    <section class="card">
+      <p class="paso">Tu cita actual</p>
+      <div class="caja" id="rActual"></div>
+    </section>
+    <section class="card">
+      <p class="paso">Elige el nuevo día</p>
+      <p class="mes" id="rMes"></p>
+      <div class="dias" id="rDias"></div>
+      <p class="ayuda">Los días en gris no tienen horas libres. Desliza para ver más días →</p>
+      <div id="rEg"></div>
+    </section>
+    <section class="card">
+      <p class="paso">Elige la hora</p>
+      <div id="rHoras"></div>
+    </section>
+    <div class="nota warn" id="rNota" style="margin:0 0 14px"></div>
+    <button type="button" class="btn" id="rBtn" disabled>Elige el día y la hora</button>
+    <p style="text-align:center;margin-top:14px"><button type="button" class="link" id="rVolver">No cambiar, volver a mi cita</button></p>
   </div>
 
   <!-- 7. Vencida o cancelada -->
@@ -407,7 +430,7 @@ function venceTexto(ms) {
 const semTxt = (dias) => `${Math.floor(dias / 7)} semana${Math.floor(dias / 7) === 1 ? '' : 's'}` + (dias % 7 ? ` y ${dias % 7} día${dias % 7 === 1 ? '' : 's'}` : '');
 
 // ---------- Navegación entre pantallas ----------
-const PASO = { cats: 1, servs: 1, agenda: 1, ident: 3, reconocida: 3, nueva: 3, pago: 4, subir: 4, confirmada: 0, aviso: 0 };
+const PASO = { cats: 1, servs: 1, agenda: 1, ident: 3, reconocida: 3, nueva: 3, pago: 4, subir: 4, confirmada: 0, aviso: 0, reprog: 0 };
 let vistaActual = 'cats';
 function mostrar(v, sinHistorial) {
   vistaActual = v;
@@ -425,7 +448,7 @@ window.addEventListener('popstate', (e) => {
   let v = (e.state && e.state.v) || 'cats';
   // Tras reservar, "atrás" no vuelve al formulario: solo se puede ir del comprobante al QR.
   if (citaPago) { if (!(v === 'pago' && vistaActual === 'subir' && citaPago.estado === 'pendiente')) v = vistaActual; }
-  else if (['pago', 'subir', 'confirmada', 'aviso'].includes(v)) v = 'cats';
+  else if (['pago', 'subir', 'confirmada', 'aviso', 'reprog'].includes(v)) v = 'cats';
   if ((v === 'reconocida' || v === 'nueva') && !ident) v = 'ident';
   if (v !== 'cats' && v !== 'servs' && !actual) v = 'cats';
   mostrar(v, true);
@@ -854,8 +877,10 @@ function enlaceCalendario(c) {
   return 'https://calendar.google.com/calendar/render?' + q;
 }
 
-function pintarConfirmada(c) {
-  $('cTexto').textContent = c.correo ? `Te enviamos la confirmación a ${c.correo}.` : `Hola ${c.nombre}, te esperamos. Toma una captura de esta pantalla.`;
+function pintarConfirmada(c, cambio) {
+  $('cTexto').textContent = cambio ? `¡Listo, ${c.nombre}! Tu cita cambió. Ya no puedes cambiarla otra vez desde aquí.`
+    : c.correo ? `Te enviamos la confirmación a ${c.correo}.` : `Hola ${c.nombre}, te esperamos. Toma una captura de esta pantalla.`;
+  $('cRepro').hidden = !c.reprogramable;
   const resto = c.precio != null ? c.precio - (c.abono || 0) - (c.saldoUsado || 0) : null;
   $('cFilas').replaceChildren(...filasHtml([
     ['Servicio', c.servicio + (c.conConsulta ? ' + consulta' : '')],
@@ -877,6 +902,97 @@ function pintarConfirmada(c) {
   $('cWa').href = waLink(`Hola, tengo una consulta sobre mi cita ${c.codigo} (${c.servicio}, ${fechaLarga(c.fecha)} a las ${hora12(c.hora)}).`);
   mostrar('confirmada');
 }
+
+// ---------- Reprogramar (cambiar fecha y hora una sola vez, mismo servicio y abono) ----------
+let rFecha = null, rHora = null;
+function abrirReprog() {
+  const c = citaPago;
+  rFecha = null; rHora = null;
+  const r = el('div');
+  r.append(el('p', 'snombre', c.servicio + (c.conConsulta ? ' + consulta' : '')));
+  const p = el('p'); p.append(`${cap(fechaLarga(c.fecha))} · `, el('strong', null, hora12(c.hora))); r.append(p);
+  r.append(el('p', 'info', `Código ${c.codigo}${c.pagado && c.abono ? ` · Abono ${sol(c.abono)}` : ''}`));
+  $('rActual').replaceChildren(r);
+  $('rNota').replaceChildren(document.createTextNode('Solo puedes cambiar tu cita '), el('b', null, 'una vez'), document.createTextNode(c.pagado && c.abono ? `. Tu abono de ${sol(c.abono)} pasa a la nueva hora.` : '.'));
+  pintarRBtn();
+  mostrar('reprog');
+  cargarReprog();
+}
+async function cargarReprog(fecha) {
+  const c = citaPago;
+  $('rHoras').replaceChildren(el('p', 'vacio', 'Buscando horas…'));
+  rHora = null; pintarRBtn();
+  const q = new URLSearchParams({ servicio: c.servicioId, consulta: c.conConsulta ? '1' : '0' });
+  if (fecha) q.set('fecha', fecha);
+  try {
+    const d = await api('/api/disponibilidad?' + q);
+    rFecha = d.dia.fecha;
+    $('rDias').replaceChildren(...d.dias.map((x) => {
+      const b = el('button', 'dia' + (x.estado === 'abierto' ? '' : ' cerrado') + (x.fecha === rFecha ? ' sel' : ''));
+      b.type = 'button';
+      b.append(document.createTextNode(DIA[x.dia]), el('b', null, Number(x.fecha.slice(8))));
+      b.setAttribute('aria-label', `${fechaLarga(x.fecha)}${x.estado === 'abierto' ? '' : ', sin horas'}`);
+      b.onclick = () => cargarReprog(x.fecha);
+      return b;
+    }));
+    $('rMes').textContent = cap(MES[Number(rFecha.slice(5, 7)) - 1]);
+    const sel = $('rDias').querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+    // Horas (la hora actual de su cita sale ocupada: es la suya)
+    const dia = d.dia;
+    if (dia.estado !== 'abierto') $('rHoras').replaceChildren(el('p', 'vacio', dia.motivo || 'Sin horas este día.'));
+    else {
+      const partes = [];
+      for (const bl of dia.bloques) {
+        partes.push(el('p', 'bloque', bl.nombre));
+        const grid = el('div', 'horas');
+        for (const h of bl.horas) {
+          const b = el('button', 'hora', hora12(h.hora, true)); b.type = 'button';
+          b.setAttribute('aria-label', hora12(h.hora) + (h.libre ? '' : ', ocupada'));
+          if (!h.libre) b.disabled = true;
+          else b.onclick = () => { $('rHoras').querySelectorAll('.hora.sel').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); rHora = h.hora; pintarRBtn(); };
+          grid.append(b);
+        }
+        partes.push(grid);
+      }
+      $('rHoras').replaceChildren(...partes);
+    }
+    // Semanas de embarazo el nuevo día
+    $('rEg').replaceChildren();
+    const s = servicios.find((x) => x.id === c.servicioId);
+    if (c.eg && c.eg.dias != null && rFecha) {
+      const dias = c.eg.dias + diasEntre(c.fecha, rFecha);
+      const dd = dObj(rFecha), cuando = `${cap(DIAL[dd.getUTCDay()])} ${dd.getUTCDate()}`;
+      const rg = s && s.eg && s.eg.rangos;
+      const sem = Math.floor(dias / 7);
+      const pre = c.eg.aprox ? 'unas ' : '';
+      if (!rg) $('rEg').append(nota('neutra', `${cuando}: tendrás ${pre}${semTxt(dias)}.`));
+      else if (rg.some(([a, b]) => sem >= a && sem <= b)) $('rEg').append(nota('ok', `${cuando}: tendrás ${pre}${semTxt(dias)}.`, '✓ Buen momento para este servicio.'));
+      else $('rEg').append(nota('warn', `${cuando}: tendrás ${pre}${semTxt(dias)}.`, `Lo ideal es entre la semana ${rg.map(([a, b]) => `${a} y la ${b}`).join(', o entre la ')}.`));
+    }
+  } catch (e) { $('rHoras').replaceChildren(); mostrarError(e.message); }
+}
+function pintarRBtn() {
+  const b = $('rBtn');
+  b.disabled = !(rFecha && rHora);
+  if (rFecha && rHora) { const d = dObj(rFecha); b.textContent = `Cambiar a ${DIAL[d.getUTCDay()]} ${d.getUTCDate()}, ${hora12(rHora)}`; }
+  else b.textContent = 'Elige el día y la hora';
+}
+$('cRepro').onclick = abrirReprog;
+$('rVolver').onclick = () => pintarConfirmada(citaPago);
+$('rBtn').onclick = async () => {
+  const b = $('rBtn'); b.disabled = true; const txt = b.textContent; b.textContent = 'Cambiando tu cita…';
+  try {
+    const d = await api('/api/abono', { accion: 'reprogramar', t: citaPago.token, fecha: rFecha, hora: rHora });
+    citaPago = { ...d.cita, token: citaPago.token };
+    if (d.consultorio) { consultorio = d.consultorio; }
+    if (d.pago) pagoInfo = d.pago;
+    pintarConfirmada(citaPago, true);
+  } catch (e) {
+    b.textContent = txt; b.disabled = false;
+    mostrarError(e.message, e.codigo === 'NO_SE_PUEDE');
+    if (e.codigo === 'HORA_TOMADA') cargarReprog(rFecha);
+  }
+};
 
 function pintarAviso(c) {
   const vencida = c.estado === 'vencida';
@@ -964,7 +1080,16 @@ $('tipoDoc').onchange();
     // Volver a una cita ya reservada (para pagar el abono o ver la confirmación): /?c=<código secreto>
     const t = new URLSearchParams(location.search).get('c');
     if (t) {
-      try { const c = await api('/api/abono?t=' + encodeURIComponent(t)); mostrarCita({ ...c.cita, token: t }, c.pago, c.consultorio); return; }
+      try {
+        const c = await api('/api/abono?t=' + encodeURIComponent(t));
+        const reprog = new URLSearchParams(location.search).get('r') === '1';
+        mostrarCita({ ...c.cita, token: t }, c.pago, c.consultorio);
+        // Desde el botón "Necesito reprogramar" (WhatsApp o correo): /?c=<código>&r=1
+        if (reprog && c.cita.estado === 'confirmada') {
+          if (c.cita.reprogramable) abrirReprog(); else mostrarError(c.cita.motivoNoReprogramable, true);
+        }
+        return;
+      }
       catch (e) { history.replaceState({ v: 'cats' }, '', location.pathname); mostrar('cats', true); mostrarError(e.message, true); return; }
     }
     // Enlace directo a un servicio: /?servicio=eco-morfologica-5d

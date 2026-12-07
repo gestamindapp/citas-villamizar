@@ -116,10 +116,11 @@ function correoRecordatorio24(c, enlaces) {
     + datosCita(c)
     + parrafo('<strong>¿Podrás asistir?</strong>')
     + boton(enlaces.confirmar, '✓ Sí, confirmo que asistiré')
+    + (enlaces.reprogramar ? boton(enlaces.reprogramar, 'Necesito reprogramar', AZUL, true) : '')
     + boton(enlaces.cancelar, 'Necesito cancelar', '#a52f22', true)
     + (c.mapsUrl ? boton(c.mapsUrl, 'Cómo llegar (Google Maps)', AZUL, true) : '')
     + paraTuCita(c)
-    + parrafo(`¿Prefieres cambiar de fecha? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
+    + parrafo(enlaces.reprogramar ? 'Puedes cambiar tu cita una sola vez, hasta 24 horas antes.' : `¿Prefieres cambiar de fecha? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
   return marco(/^mañana/.test(c.cuandoRelativo) ? 'Mañana es tu cita' : /^hoy/.test(c.cuandoRelativo) ? 'Hoy es tu cita' : 'Recordatorio de tu cita', cuerpo);
 }
 
@@ -142,4 +143,23 @@ function correoCancelo(c, { aFavor, panel }) {
   return marco('Una paciente canceló su cita', cuerpo);
 }
 
-module.exports = { correoRecordatorio24, correoRecordatorio12, correoCancelo, configurado, probar, enviar, correoDoctor, correoPaciente, correoPagoNoLlego, esc };
+// Cita reprogramada por la paciente: a ella (paraPaciente) o al consultorio.
+function correoReprogramada(c, { anterior, paraPaciente, panel }) {
+  const cuerpo = parrafo(paraPaciente ? `Hola ${esc(c.nombre)}, tu cita cambió de fecha. Mantiene tu abono y tu código.` : `${esc(c.paciente)} cambió su cita desde la app.`, 'margin-top:0')
+    + `<div style="margin-top:12px">${filas([
+      ['Nueva fecha y hora', c.cuando],
+      ['Antes', anterior],
+      ['Servicio', c.servicio],
+      c.lugar && paraPaciente ? ['Lugar', c.lugar] : null,
+      !paraPaciente ? ['Celular', c.celular] : null,
+      c.resto != null ? ['Pagas el día de tu cita', `S/ ${c.resto}`] : null,
+      ['Código', c.codigo],
+    ])}</div>`
+    + (paraPaciente
+      ? (c.mapsUrl ? boton(c.mapsUrl, 'Cómo llegar (Google Maps)', AZUL, true) : '') + (c.calendarioUrl ? boton(c.calendarioUrl, 'Guardar en mi calendario') : '') + paraTuCita(c)
+        + parrafo(`Ya no puedes cambiarla otra vez desde la app. Si lo necesitas, escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59')
+      : parrafo('Ya se movió en tu Google Calendar. La hora anterior quedó libre.') + (panel ? parrafo(`<a href="${esc(panel)}" style="color:${AZUL}">Ver en el panel</a>`, 'font-size:13px') : ''));
+  return marco(paraPaciente ? 'Tu cita cambió' : 'Cita reprogramada', cuerpo);
+}
+
+module.exports = { correoReprogramada, correoRecordatorio24, correoRecordatorio12, correoCancelo, configurado, probar, enviar, correoDoctor, correoPaciente, correoPagoNoLlego, esc };

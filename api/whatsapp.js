@@ -3,15 +3,16 @@
 // POST (Meta)                                                     → botones "Sí, asistiré" / "Necesito cancelar",
 //                                                                   mensajes escritos y estado de los envíos
 // Los botones llevan el id de la cita firmado con ADMIN_CLAVE: nadie puede confirmar o cancelar una cita ajena.
+// Los textos de las respuestas se editan en el panel (watextos.js).
 const { admin, getDb } = require('./_lib/firebase');
 const wa = require('./_lib/whatsapp');
 const { leerConsultorio } = require('./_lib/consultorio');
 const { firma, firmaValida, cuandoTexto } = require('./_lib/confirmacion');
 const { regla, cancelarPorPaciente } = require('./_lib/cancelar');
+const watextos = require('./_lib/watextos');
+const { puedeReprogramar } = require('./_lib/reprogramar');
 
 const H = 3600000;
-// "9:30 a. m." ya termina en punto: no se agrega otro.
-const fin = (t) => (/\.$/.test(t) ? t : t + '.');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -55,6 +56,8 @@ async function estado(db, s) {
 
 async function mensaje(db, m, req) {
   const de = m.from;
+  // Desde que la paciente escribe, WhatsApp deja mandarle mensajes libres durante 24 h.
+  await db.doc(`waContactos/${de}`).set({ ultimoEn: admin.firestore.Timestamp.now() }, { merge: true }).catch(() => {});
   const payload = m.type === 'button' ? m.button && m.button.payload
     : m.type === 'interactive' && m.interactive.button_reply ? m.interactive.button_reply.id : null;
   const accion = payload && leerPayload(payload);
@@ -65,7 +68,7 @@ async function mensaje(db, m, req) {
 // "confirmar.<citaId>.<firma>" → { a, id }
 function leerPayload(p) {
   const [a, id, f] = String(p).split('.');
-  if (!['confirmar', 'cancelar', 'si', 'no'].includes(a) || !id || id.includes('/')) return null;
+  if (!['confirmar', 'reprogramar', 'cancelar', 'si', 'no'].includes(a) || !id || id.includes('/')) return null;
   return firmaValida(id, 'wa-' + a, f) ? { a, id } : null;
 }
 const boton = (a, id, titulo) => ({ id: `${a}.${id}.${firma(id, 'wa-' + a)}`, titulo });
@@ -73,34 +76,45 @@ const boton = (a, id, titulo) => ({ id: `${a}.${id}.${firma(id, 'wa-' + a)}`, ti
 async function responderBoton(db, de, { a, id }, req) {
   const ref = db.doc(`citas/${id}`);
   const snap = await ref.get();
-  if (!snap.exists) return wa.enviarTexto(de, 'No encontramos esa cita. Si necesitas ayuda, escríbenos al consultorio.');
+  const consultorio = await leerConsultorio(db);
+  const whatsapp = String(consultorio.whatsapp || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+  if (!snap.exists) return wa.enviarTexto(de, `No encontramos esa cita. Escríbenos al ${whatsapp}.`);
   const c = snap.data();
-  const nombre = (c.paciente && c.paciente.nombres || '').split(' ')[0];
-  const cuando = cuandoTexto(c.inicio.toMillis());
-  if (c.estado === 'cancelada') return wa.enviarTexto(de, `Tu cita del ${cuando} ya está cancelada.${c.abonoAFavor ? ` Tienes S/ ${c.abonoAFavor} a favor para tu próxima cita.` : ''}`);
-  if (c.estado !== 'confirmada' || c.inicio.toMillis() <= Date.now()) return wa.enviarTexto(de, 'Esta cita ya no se puede cambiar por aquí. Escríbenos al consultorio.');
+  const valores = {
+    nombre: (c.paciente && c.paciente.nombres || '').split(' ')[0], servicio: c.servicioNombre + (c.conConsulta ? ' + consulta' : ''),
+    fecha: cuandoTexto(c.inicio.toMillis()), codigo: c.codigo, whatsapp,
+  };
+  const texto = (k, extra) => watextos.respuesta(db, k, { ...valores, ...extra });
+  if (c.estado === 'cancelada') return wa.enviarTexto(de, `Tu cita del ${valores.fecha} ya está cancelada.${c.abonoAFavor ? ` Tienes S/ ${c.abonoAFavor} a favor para tu próxima cita.` : ''}`);
+  if (c.estado !== 'confirmada' || c.inicio.toMillis() <= Date.now()) return wa.enviarTexto(de, `Esta cita ya no se puede cambiar por aquí. Escríbenos al ${whatsapp}.`);
 
   if (a === 'confirmar') {
     if (!(c.asistencia && c.asistencia.estado === 'confirmada')) {
       await ref.update({ asistencia: { estado: 'confirmada', en: admin.firestore.FieldValue.serverTimestamp(), via: 'whatsapp' } });
     }
-    return wa.enviarTexto(de, `¡Gracias, ${nombre}! Te esperamos el ${fin(cuando)}`);
+    return wa.enviarTexto(de, await texto('gracias'));
+  }
+
+  if (a === 'reprogramar') {
+    const { pagado } = regla(c);
+    if (!puedeReprogramar(c, consultorio).ok) return wa.enviarEnlace(de, await texto('reprogramarNo'), 'Escribir al consultorio', `https://wa.me/51${consultorio.whatsapp}`);
+    return wa.enviarEnlace(de, await texto('reprogramar', { abono: pagado }), 'Elegir nueva hora', `${wa.base()}/?c=${c.tokenGestion}&r=1`);
   }
 
   if (a === 'cancelar') {
     const { pagado, aFavor } = regla(c);
-    const texto = aFavor
-      ? `Entendido. Como faltan *más de 24 horas*, tu abono de S/ ${aFavor} queda *a tu favor* para tu próxima cita.\n\n¿Confirmas que quieres cancelar tu cita del ${cuando}?`
-      : `Faltan *menos de 24 horas* para tu cita. Según la regla que aceptaste al pagar, ${pagado ? `el abono de S/ ${pagado} no se devuelve` : 'no hay abono a favor'}.\n\n¿Igual quieres cancelar tu cita del ${cuando}?`;
-    return wa.enviarBotones(de, texto, [boton('si', id, 'Sí, cancelar'), boton('no', id, 'No, mantener cita')]);
+    const pregunta = aFavor ? await texto('cancelarConFavor', { abono: aFavor })
+      : pagado ? await texto('cancelarSinFavor', { abono: pagado })
+      : `¿Confirmas que quieres cancelar tu cita del ${valores.fecha}?`;
+    return wa.enviarBotones(de, pregunta, [boton('si', id, 'Sí, cancelar'), boton('no', id, 'No, mantener cita')]);
   }
 
-  if (a === 'no') return wa.enviarTexto(de, `¡Perfecto! Mantenemos tu cita del ${fin(cuando)} Te esperamos.`);
+  if (a === 'no') return wa.enviarTexto(de, await texto('mantener'));
 
   // a === 'si'
   const r = await cancelarPorPaciente(db, ref, { via: 'whatsapp', req });
-  if (!r.ok) return wa.enviarTexto(de, 'No se pudo cancelar la cita. Escríbenos al consultorio.');
-  return wa.enviarTexto(de, `Listo, tu cita fue cancelada.${r.aFavor ? ` Tienes S/ ${r.aFavor} a favor: cuando vuelvas a reservar con tu documento, se descontará solo.` : ''} Gracias por avisarnos.`);
+  if (!r.ok) return wa.enviarTexto(de, `No se pudo cancelar la cita. Escríbenos al ${whatsapp}.`);
+  return wa.enviarTexto(de, r.aFavor ? await texto('canceladaConFavor', { abono: r.aFavor }) : await texto('cancelada'));
 }
 
 // Si la paciente escribe algo: se le indica el WhatsApp del consultorio (una vez cada 12 h por número).
@@ -116,9 +130,8 @@ async function respuestaAutomatica(db, de) {
   if (!enviar) return;
   const consultorio = await leerConsultorio(db);
   const num = String(consultorio.whatsapp || '');
-  return wa.enviarEnlace(de,
-    `Hola. Este número solo envía avisos de citas y no lee mensajes.\n\nPara cualquier consulta, escríbenos al *${num.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}*.`,
-    'Escribir al consultorio', `https://wa.me/51${num}`);
+  const texto = await watextos.respuesta(db, 'automatica', { whatsapp: num.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') });
+  return wa.enviarEnlace(de, texto, 'Escribir al consultorio', `https://wa.me/51${num}`);
 }
 
 module.exports.leerPayload = leerPayload;

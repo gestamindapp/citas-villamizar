@@ -96,6 +96,15 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .fallo{color:var(--red);font-size:14px;margin-top:10px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .reint{font-size:14px}
 .btn2{border:1.5px solid var(--blue);border-radius:10px;background:#fff;padding:9px 14px;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
+.chipw{display:inline-block;font:700 12px Mulish,sans-serif;padding:3px 9px;border-radius:999px;margin:6px 6px 0 0;background:var(--mist);color:#2D6578}
+.chipw.mal{background:#FDF3E1;color:#7A4F08}.chipw.bien{background:#E6F2EC;color:#22573F}
+.estw{flex-shrink:0;font:700 12px Mulish,sans-serif;padding:3px 9px;border-radius:999px}
+.estw.APPROVED{background:#E6F2EC;color:#22573F}.estw.PENDING,.estw.IN_APPEAL{background:#FDF3E1;color:#7A4F08}.estw.REJECTED,.estw.PAUSED,.estw.DISABLED{background:var(--red-bg);color:var(--red)}.estw.falta{background:var(--line);color:var(--soft)}
+.filaw{cursor:pointer;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit}
+.filaw:first-of-type{border-top:0}
+.et{border:1.5px solid var(--blue);background:#fff;border-radius:8px;padding:6px 9px;font:700 13px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer;min-height:36px}
+.prevw{margin-top:8px;background:#ECEFF1;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5;white-space:pre-line}
+.prevw small{display:block;font:700 11px Mulish,sans-serif;letter-spacing:.04em;color:var(--soft);margin-bottom:4px;white-space:normal}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -119,6 +128,7 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
       <button type="button" data-tab="dias">Días bloqueados</button>
       <button type="button" data-tab="serv">Servicios</button>
       <button type="button" data-tab="cons">Consultorio</button>
+      <button type="button" data-tab="wa">WhatsApp</button>
     </nav>
 
     <div id="tab-citas">
@@ -201,7 +211,7 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
           <select id="silHasta" aria-label="Silencio hasta"><option value="5">5 a. m.</option><option value="6">6 a. m.</option><option value="7">7 a. m.</option><option value="8">8 a. m.</option></select>
         </div>
         <div class="ejemploRec" id="recEjemplo"></div>
-        <p class="vacio" style="margin-top:8px;font-size:13px">WhatsApp empezará a funcionar cuando conectemos tu cuenta de Meta. "Necesito cancelar" aplica tu regla: con 24 h o más el abono queda a favor.</p>
+        <p class="vacio" style="margin-top:8px;font-size:13px">WhatsApp se enciende en la pestaña WhatsApp. "Necesito cancelar" aplica tu regla: con 24 h o más el abono queda a favor.</p>
       </section>
       <section class="card">
         <p class="titulo">Reglas de las reservas</p>
@@ -214,9 +224,49 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
             <select id="cMax"><option value="1">Máximo 1</option><option value="2">Máximo 2</option><option value="3">Máximo 3</option></select></div>
         </div>
         <p class="vacio" style="margin-top:8px;font-size:13px">El plazo corre desde que la paciente reserva, a cualquier hora. Si no sube su abono a tiempo, la hora queda libre.</p>
+        <label class="campo" for="cRepro">La paciente puede cambiar su cita (1 vez) hasta</label>
+        <select id="cRepro"><option value="6">6 horas antes</option><option value="12">12 horas antes</option><option value="24">24 horas antes</option><option value="48">48 horas antes</option></select>
       </section>
       <button class="btn" type="submit" id="consBtn">Guardar cambios</button>
     </form>
+
+    <div id="tab-wa" hidden>
+      <section class="card">
+        <p class="titulo">Avisos por WhatsApp</p>
+        <div id="waConexion"><p class="vacio">Cargando…</p></div>
+        <div id="waLista"></div>
+        <button type="button" class="btn" id="waPreparar" style="margin-top:10px" hidden>Enviar mensajes a Meta para aprobación</button>
+        <p class="vacio" id="waNotaMeta" style="margin-top:8px;font-size:13px" hidden>Meta los revisa en minutos u horas. Luego verás "Aprobado" en verde.</p>
+        <div class="fila" style="margin-top:8px;border-top:1px solid var(--line)">
+          <div>Enviar avisos por WhatsApp<small id="waSwNota">Se puede activar cuando los mensajes estén aprobados</small></div>
+          <div class="sw"><button type="button" id="waNo">No</button><button type="button" id="waSi">Sí</button></div>
+        </div>
+        <p class="vacio" style="margin-top:8px;font-size:13px">Cuándo sale cada recordatorio se elige en Consultorio › Recordatorios (casilla WhatsApp).</p>
+      </section>
+      <section class="card">
+        <p class="titulo">Textos de los mensajes</p>
+        <p class="vacio" style="font-size:13px;margin-bottom:6px"><strong>Automáticos</strong> (los revisa Meta; mientras tanto sigue saliendo la versión anterior)</p>
+        <div id="waPlantillas"></div>
+        <p class="vacio" style="font-size:13px;margin:14px 0 6px"><strong>Respuestas</strong> (cambian al instante)</p>
+        <div id="waRespuestas"></div>
+      </section>
+      <section class="card" id="waEditor" hidden>
+        <p class="titulo" id="weTitulo"></p>
+        <label class="campo" for="weTexto">Texto del mensaje</label>
+        <div class="barra"><button type="button" data-m="*" aria-label="Negrita"><b>N</b></button><button type="button" data-m="_" class="c" aria-label="Cursiva">C</button></div>
+        <textarea id="weTexto" rows="8" maxlength="1000"></textarea>
+        <p class="vacio" style="font-size:13px;margin:8px 0 4px">Toca para insertar un dato de la cita:</p>
+        <div id="weEtiquetas" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        <p class="vacio" id="weBotones" style="font-size:13px;margin-top:8px"></p>
+        <div class="prevw" id="wePrevia"></div>
+        <p style="margin:12px 0 0"><button type="button" class="btn" id="weGuardar">Guardar</button></p>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button type="button" class="btn2" id="weOriginal" style="flex:1">Volver al texto original</button>
+          <button type="button" class="btn2" id="weCerrar" style="flex:1">Cerrar</button>
+        </div>
+        <p class="vacio" id="weNota" style="font-size:13px;margin-top:8px"></p>
+      </section>
+    </div>
 
     <div id="tab-dias" hidden>
     <section class="card">
@@ -402,6 +452,14 @@ function tarjetaCita(c, ahora) {
     + (c.saldoUsado && c.pago && c.pago.metodo !== 'saldo' ? ` · usó S/ ${c.saldoUsado} a favor` : '')
     + (c.estado === 'confirmada' && Object.keys(c.recordatorios || {}).length ? ` · recordatorio ${Object.keys(c.recordatorios).sort((a, b) => b - a).map((h) => h + ' h ✓').join(' ')}` : '')
     + (asistira && porRevisar ? ' · ✓ confirmó asistencia' : '')));
+  const chips = el('div');
+  const W = { entregado: 'entregado', leido: 'leído', 'no-llego': 'no llegó' };
+  if (c.avisos && c.avisos.whatsappPaciente) chips.append(el('span', 'chipw' + (c.whatsapp && c.whatsapp.confirmacion === 'no-llego' ? ' mal' : ''), `WhatsApp ${c.whatsapp && c.whatsapp.confirmacion ? W[c.whatsapp.confirmacion] || '✓' : '✓ enviado'}`));
+  if (c.whatsapp && c.whatsapp.recordatorio) chips.append(el('span', 'chipw' + (c.whatsapp.recordatorio === 'no-llego' ? ' mal' : ''), `Recordatorio WhatsApp ${W[c.whatsapp.recordatorio] || ''}`));
+  if (asistira && c.asistenciaVia === 'whatsapp') chips.append(el('span', 'chipw bien', '✓ Asistirá (respondió por WhatsApp)'));
+  if (c.reprogramada) chips.append(el('span', 'chipw', `Reprogramada por la paciente${c.inicioAnterior ? ` · antes ${cuando(c.inicioAnterior)}` : ''}`));
+  if (c.canceladaVia === 'whatsapp') chips.append(el('span', 'chipw', 'Canceló por WhatsApp'));
+  if (chips.childNodes.length) t.append(chips);
   if (c.estado === 'cancelada') {
     t.append(el('p', 's', c.abonoAFavor ? `S/ ${c.abonoAFavor} quedan a favor para su próxima cita · hora liberada` : 'Canceló con menos de 24 h: el abono no se devuelve · hora liberada'));
     return t;
@@ -437,7 +495,7 @@ function tarjetaCita(c, ahora) {
   }
   if (c.estado === 'confirmada' && c.avisos && c.avisos.errores && c.avisos.errores.length) {
     // Mensaje corto; el detalle técnico queda en /estado
-    const que = c.avisos.errores.map((e) => e.startsWith('Calendario') ? 'agregar a Google Calendar' : e.startsWith('Correo al consultorio') ? 'enviarte el correo' : 'enviar el correo a la paciente');
+    const que = [...new Set(c.avisos.errores.map((e) => e.startsWith('Calendario') ? 'agregar a Google Calendar' : e.startsWith('Correo al consultorio') ? 'enviarte el correo' : /^WhatsApp \(/.test(e) ? `enviar el WhatsApp (${e.split(': ').slice(1).join(': ')})` : e.startsWith('WhatsApp') ? 'enviar el WhatsApp a la paciente' : 'enviar el correo a la paciente'))];
     const f = el('div', 'fallo');
     f.append(el('span', null, `⚠ No se pudo ${que.join(', ')}.`));
     f.append(boton('btn2 reint', 'Reintentar avisos', () => reintentar(c)));
@@ -563,6 +621,7 @@ async function cargarConsultorio() {
   $('cDir').value = c.direccion || ''; $('cRef').value = c.referencia || ''; $('cMaps').value = c.mapsUrl || '';
   $('cWa').value = c.whatsapp || ''; $('cTexto').value = c.textoGeneral || '';
   $('cPlazo').value = String(c.plazoConfirmarHoras); $('cMax').value = String(c.maxPendientesPorDoc);
+  $('cRepro').value = String(c.reprogramarHastaHoras || 24);
   logoNuevo = undefined;
   pintarLogo(c.logo, c.nombre);
   $('cPagoNombre').value = c.pagoNombre || ''; $('cPagoCel').value = c.pagoCelular || '';
@@ -628,7 +687,7 @@ $('tab-cons').onsubmit = async (ev) => {
   const datos = {
     nombre: $('cNombre').value, subtitulo: $('cSub').value, direccion: $('cDir').value, referencia: $('cRef').value,
     mapsUrl: $('cMaps').value, whatsapp: $('cWa').value, textoGeneral: $('cTexto').value,
-    plazoConfirmarHoras: Number($('cPlazo').value), maxPendientesPorDoc: Number($('cMax').value),
+    plazoConfirmarHoras: Number($('cPlazo').value), maxPendientesPorDoc: Number($('cMax').value), reprogramarHastaHoras: Number($('cRepro').value),
     pagoNombre: $('cPagoNombre').value, pagoCelular: $('cPagoCel').value, abonoPorcentaje: Number($('cPct').value),
     abonoMinimo: Number($('cMin').value), politicaCancelacion: $('cPolitica').value, correoAvisos: $('cCorreoAvisos').value,
     recordatorios: leerRecordatorios(), silencio: { desde: Number($('silDesde').value), hasta: Number($('silHasta').value) },
@@ -782,14 +841,106 @@ $('indGuardar').onclick = async () => {
   $('indGuardar').disabled = false;
 };
 
+// ---------- WhatsApp ----------
+const ESTW = { APPROVED: 'Aprobado', PENDING: 'En revisión', IN_APPEAL: 'En revisión', REJECTED: 'Rechazado', PAUSED: 'Pausado', DISABLED: 'Desactivado', falta: 'Sin enviar' };
+const EJEMPLO = { nombre: 'María', servicio: 'Ecografía morfológica 5D', fecha: 'jueves 10 de diciembre, 9:30 a. m.', lugar: 'Av. Ejemplo 123', pago: 'abono de S/ 105 recibido · resto a pagar el día de la cita: S/ 245', codigo: 'VZ-4821', indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores', abono: '105', whatsapp: '970 472 115' };
+let waDatos = null, waEdit = null;
+const etq = (e) => `[${e === 'codigo' ? 'código' : e}]`;
+async function cargarWhatsapp() {
+  const d = await api('GET', 'vista=whatsapp');
+  waDatos = d;
+  const cx = $('waConexion');
+  if (!d.configurado) cx.replaceChildren(el('p', 'vacio', 'Faltan las variables de Meta en Vercel (WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_WABA_ID).'));
+  else if (!d.conexion.ok) cx.replaceChildren(el('p', 'vacio', 'No se pudo conectar con Meta: ' + d.conexion.error));
+  else {
+    const f = el('div', 'fila'); f.style.borderTop = '0';
+    const t = el('div', null, d.conexion.numero || ''); t.append(el('small', null, d.conexion.nombre || ''));
+    f.append(t, el('span', 'estw APPROVED', '✓ Conectado'));
+    cx.replaceChildren(f);
+    if (!d.webhook) cx.append(el('p', 'alerta', 'Falta WHATSAPP_VERIFY_TOKEN en Vercel: las respuestas de las pacientes no llegarán.'));
+  }
+  const faltan = d.plantillas.filter((p) => p.estado === 'falta' || (p.estado === 'REJECTED' && !p.activa));
+  $('waPreparar').hidden = !d.conexion.ok || !faltan.length;
+  $('waNotaMeta').hidden = !d.plantillas.some((p) => p.estado === 'PENDING');
+  $('waLista').replaceChildren();
+  const todas = d.plantillas.every((p) => p.activa);
+  $('waSi').className = d.activo ? 'on' : ''; $('waNo').className = d.activo ? '' : 'off';
+  $('waSi').disabled = !todas && !d.activo;
+  $('waSwNota').textContent = d.activo ? 'Las pacientes reciben los avisos por WhatsApp' : todas ? 'Todo aprobado: ya puedes activarlo' : 'Se puede activar cuando los mensajes estén aprobados';
+  $('waPlantillas').replaceChildren(...d.plantillas.map((p) => filaTexto(p, true)));
+  $('waRespuestas').replaceChildren(...d.respuestas.map((r) => filaTexto(r, false)));
+}
+function filaTexto(x, plantilla) {
+  const b = el('button', 'fila filaw'); b.type = 'button';
+  const t = el('div', null, x.titulo);
+  if (plantilla) t.append(el('small', null, x.estado === 'PENDING' && x.activa ? 'Cambio en revisión: se usa la versión anterior' : x.estado === 'REJECTED' ? `Meta lo rechazó${x.motivo ? ' (' + x.motivo + ')' : ''}: cámbialo y vuelve a guardar` : x.cuando));
+  b.append(t, plantilla ? el('span', 'estw ' + x.estado, ESTW[x.estado] || x.estado) : el('span', 'estw falta', 'Editar'));
+  b.onclick = () => abrirEditor(x, plantilla);
+  return b;
+}
+function abrirEditor(x, plantilla) {
+  waEdit = { ...x, plantilla };
+  $('waEditor').hidden = false;
+  $('weTitulo').textContent = 'Editando: ' + x.titulo;
+  $('weTexto').value = x.texto;
+  $('weEtiquetas').replaceChildren(...x.etiquetas.map((e) => {
+    const b = el('button', 'et', etq(e)); b.type = 'button';
+    b.onclick = () => { const ta = $('weTexto'); const a = ta.selectionStart, z = ta.selectionEnd; ta.value = ta.value.slice(0, a) + etq(e) + ta.value.slice(z); ta.focus(); ta.selectionStart = ta.selectionEnd = a + etq(e).length; previaWa(); };
+    return b;
+  }));
+  $('weBotones').textContent = plantilla ? `Botones (fijos): ${x.botones.join(' · ')}` : '';
+  $('weGuardar').textContent = plantilla ? 'Guardar y enviar a Meta' : 'Guardar';
+  $('weOriginal').hidden = plantilla;
+  $('weNota').textContent = plantilla ? 'Meta lo revisa en minutos u horas. Mientras tanto las pacientes siguen recibiendo la versión anterior.' : 'El cambio se aplica de inmediato.';
+  previaWa();
+  $('waEditor').scrollIntoView({ behavior: 'smooth' });
+}
+function previaWa() {
+  const txt = $('weTexto').value.replace(/\[([^\]\n]{1,30})\]/g, (m, e) => { const k = e.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); return EJEMPLO[k] != null ? EJEMPLO[k] : m; }).replace(/([ap]\. m\.)\./g, '$1');
+  const p = $('wePrevia'); p.replaceChildren(el('small', null, 'ASÍ LO VERÁ LA PACIENTE (EJEMPLO)'));
+  const d = el('div'); d.innerHTML = Formato.html(txt); p.append(d);
+}
+$('weTexto').oninput = previaWa;
+document.querySelectorAll('#waEditor .barra button').forEach((b) => { b.onclick = () => { envolver($('weTexto'), b.dataset.m); previaWa(); }; });
+$('weCerrar').onclick = () => { $('waEditor').hidden = true; waEdit = null; };
+$('weOriginal').onclick = () => { if (waEdit) { $('weTexto').value = waEdit.predeterminado; previaWa(); } };
+$('weGuardar').onclick = async () => {
+  if (!waEdit) return;
+  if (waEdit.plantilla && !confirm('Se enviará a Meta para revisión. Solo conviene hacerlo cuando el texto esté listo. ¿Continuar?')) return;
+  $('weGuardar').disabled = true;
+  try {
+    await api('POST', { accion: 'whatsapp', op: waEdit.plantilla ? 'plantilla' : 'respuesta', clave: waEdit.clave, texto: $('weTexto').value });
+    aviso(waEdit.plantilla ? 'Enviado a Meta. Verás "Aprobado" cuando lo revisen.' : 'Guardado.', 'ok');
+    $('waEditor').hidden = true; waEdit = null;
+    await cargarWhatsapp();
+  } catch (e) { aviso(e.message, 'err'); }
+  $('weGuardar').disabled = false;
+};
+$('waPreparar').onclick = async () => {
+  $('waPreparar').disabled = true;
+  try {
+    const r = await api('POST', { accion: 'whatsapp', op: 'preparar' });
+    aviso(r.errores.length ? 'Algunos no se enviaron: ' + r.errores.join(' · ') : 'Enviados a Meta. Revisa en un rato si ya están aprobados.', r.errores.length ? 'err' : 'ok');
+    await cargarWhatsapp();
+  } catch (e) { aviso(e.message, 'err'); }
+  $('waPreparar').disabled = false;
+};
+async function activarWa(si) {
+  try { await api('POST', { accion: 'whatsapp', op: si ? 'activar' : 'desactivar' }); aviso(si ? 'WhatsApp activado.' : 'WhatsApp apagado: solo salen correos.', 'ok'); await cargarWhatsapp(); }
+  catch (e) { aviso(e.message, 'err'); }
+}
+$('waSi').onclick = () => activarWa(true);
+$('waNo').onclick = () => activarWa(false);
+
 // ---------- Pestañas ----------
 document.querySelectorAll('#tabs button').forEach((b) => {
   b.onclick = () => {
     document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    for (const t of ['citas', 'dias', 'serv', 'cons']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    for (const t of ['citas', 'dias', 'serv', 'cons', 'wa']) $('tab-' + t).hidden = t !== b.dataset.tab;
     if (b.dataset.tab === 'serv') cargarServicios().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'citas') cargarCitas().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'cons') cargarConsultorio().catch((e) => aviso(e.message, 'err'));
+    if (b.dataset.tab === 'wa') cargarWhatsapp().catch((e) => aviso(e.message, 'err'));
     sessionStorage.setItem('tabPanel', b.dataset.tab);
   };
 });
