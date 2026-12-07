@@ -10,15 +10,16 @@
 // POST {accion:'whatsapp', op:'plantilla', clave, texto}  → nueva versión del mensaje automático (Meta la revisa)
 // POST {accion:'whatsapp', op:'respuesta', clave, texto}  → respuesta libre (cambia al instante)
 // GET  ?mes=AAAA-MM                 → feriados del mes (con su estado) + bloqueos vigentes
-// POST {accion:'bloquear', desde, hasta, motivo}
+// POST {accion:'bloquear', desde, hasta, motivo, horaDesde?, horaHasta?, forzar?} → días completos o esas horas cada día
 // POST {accion:'feriado', fecha, cerrado:true|false}
-// POST {accion:'quitar', id}
+// POST {accion:'quitar'|'calendario', id}  → quitar (con su grupo) / reintentar Google Calendar
 // Provisional hasta el Módulo 3 (inicio de sesión del personal).
 const crypto = require('crypto');
 const { admin, getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
 const { feriadosDelMes, feriadosDelAnio } = require('./_lib/feriados');
 const { cargarOcupados } = require('./_lib/ocupacion');
+const cal = require('./_lib/calendario');
 const { leerConsultorio, validarConsultorio } = require('./_lib/consultorio');
 const { edadEn } = require('./_lib/paciente');
 const { alConfirmar, alPagoRecibido, alCancelar } = require('./_lib/confirmacion');
@@ -38,11 +39,81 @@ const ts = (ms) => admin.firestore.Timestamp.fromMillis(ms);
 const DIA_MS = 86400000;
 // Un bloqueo de días completos: desde las 00:00 del primer día hasta las 00:00 del día siguiente al último (hora de Lima).
 const rango = (desde, hasta) => ({ inicio: ts(agenda.instante(desde, 0)), fin: ts(agenda.instante(agenda.sumarDias(hasta, 1), 0)) });
+const esHora = (h) => typeof h === 'string' && /^\d{1,2}:\d{2}$/.test(h) && agenda.aMin(h) < 24 * 60;
+const hh = (h) => agenda.aHora(agenda.aMin(h)); // '08:00' → '8:00'
 
-function aVista(id, b) {
-  const desde = agenda.fechaLima(b.inicio.toMillis());
-  const hasta = agenda.fechaLima(b.fin.toMillis() - 1);
-  return { id, desde, hasta, motivo: b.motivo || '', tipo: b.tipo || 'manual' };
+// Lo que ve el panel. Los bloqueos por horas de varios días comparten "grupo" y se muestran en una sola fila.
+function aVista(docs) {
+  const grupos = new Map();
+  for (const d of docs) {
+    const b = d.data();
+    const clave = b.grupo || d.id;
+    const desde = agenda.fechaLima(b.inicio.toMillis());
+    const hasta = agenda.fechaLima(b.fin.toMillis() - 1);
+    const g = grupos.get(clave);
+    if (!g) {
+      grupos.set(clave, { id: d.id, desde, hasta, motivo: b.motivo || '', tipo: b.tipo || 'manual',
+        horaDesde: b.horaDesde || null, horaHasta: b.horaHasta || null, dias: 1, enCalendario: !!b.gcalEventId });
+    } else {
+      if (desde < g.desde) g.desde = desde;
+      if (hasta > g.hasta) g.hasta = hasta;
+      g.dias += 1;
+      g.enCalendario = g.enCalendario && !!b.gcalEventId;
+    }
+  }
+  return [...grupos.values()].sort((a, b) => a.desde.localeCompare(b.desde) || String(a.horaDesde).localeCompare(String(b.horaDesde)));
+}
+
+const tituloBloqueo = (b) => `Bloqueado · ${b.motivo || 'No disponible'}`;
+
+// Pone en Google Calendar los bloqueos que aún no están. Si Google falla, el bloqueo sigue valiendo en la app.
+async function alCalendario(db, docs) {
+  const consultorio = await leerConsultorio(db);
+  const calId = cal.calendarioId(consultorio.correoAvisos);
+  let fallos = 0;
+  for (let i = 0; i < docs.length; i += 8) {
+    await Promise.all(docs.slice(i, i + 8).map(async ({ ref, b }) => {
+      if (b.gcalEventId) return;
+      try {
+        const id = await cal.crearBloqueo(calId, b.horaDesde
+          ? { titulo: tituloBloqueo(b), inicio: b.inicio.toMillis(), fin: b.fin.toMillis() }
+          : { titulo: tituloBloqueo(b), desde: agenda.fechaLima(b.inicio.toMillis()), hasta: agenda.fechaLima(b.fin.toMillis() - 1) });
+        await ref.update({ gcalEventId: id });
+      } catch (e) { fallos += 1; console.error('Bloqueo en Google Calendar:', e.message); }
+    }));
+  }
+  return fallos;
+}
+
+async function quitarDeCalendario(db, ids) {
+  ids = ids.filter(Boolean);
+  if (!ids.length) return;
+  const consultorio = await leerConsultorio(db);
+  const calId = cal.calendarioId(consultorio.correoAvisos);
+  await Promise.all(ids.map((id) => cal.borrarEvento(calId, id).catch((e) => console.error('Quitar bloqueo de Google Calendar:', e.message))));
+}
+
+// Citas vigentes (pendientes o confirmadas) que caen dentro de alguno de los tramos a bloquear.
+async function citasQueChocan(db, tramos, ahora) {
+  const ini = Math.min(...tramos.map((t) => t.inicio));
+  const fin = Math.max(...tramos.map((t) => t.fin));
+  const snap = await db.collection('citas').where('inicio', '>=', ts(ini - DIA_MS)).where('inicio', '<', ts(fin)).get();
+  const choques = [];
+  snap.forEach((d) => {
+    const c = d.data();
+    if (!agenda.ocupa(c, ahora)) return;
+    const ci = c.inicio.toMillis(), cf = c.fin.toMillis();
+    if (!tramos.some((t) => ci < t.fin && cf > t.inicio)) return;
+    const p = c.paciente || {};
+    choques.push({ inicio: ci, fecha: agenda.fechaLima(ci), hora: agenda.aHora(Math.round((ci - agenda.instante(agenda.fechaLima(ci), 0)) / 60000)),
+      nombre: [String(p.nombres || '').split(' ')[0], String(p.apellidos || '').charAt(0) ? String(p.apellidos).charAt(0) + '.' : ''].join(' ').trim(), codigo: c.codigo || '' });
+  });
+  return choques.sort((a, b) => a.inicio - b.inicio).map(({ inicio, ...x }) => x);
+}
+
+async function horarioProfesional(db) {
+  const snap = await db.collection('profesionales').limit(1).get();
+  return snap.empty ? {} : snap.docs[0].data().horario || {};
 }
 
 module.exports = async (req, res) => {
@@ -78,44 +149,96 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const hoy = agenda.fechaLima(Date.now());
       const mes = /^\d{4}-\d{2}$/.test(req.query.mes || '') ? req.query.mes : hoy.slice(0, 7);
-      const snap = await bloqueos.where('fin', '>', ts(agenda.instante(hoy, 0))).get();
-      const vigentes = snap.docs.map((d) => aVista(d.id, d.data())).sort((a, b) => a.desde.localeCompare(b.desde));
+      const [snap, horario] = await Promise.all([bloqueos.where('fin', '>', ts(agenda.instante(hoy, 0))).get(), horarioProfesional(db)]);
+      const vigentes = aVista(snap.docs);
       const feriados = feriadosDelMes(mes).map((f) => ({
         ...f,
         dia: agenda.diaSemana(f.fecha),
         pasado: f.fecha < hoy,
         cerrado: snap.docs.some((d) => d.id === `feriado-${f.fecha}`),
-        // Si ya está dentro de otro bloqueo (p. ej. vacaciones), se indica y no hace falta tocarlo.
-        cubiertoPor: (vigentes.find((b) => b.tipo !== 'feriado' && b.desde <= f.fecha && b.hasta >= f.fecha) || {}).motivo || null,
+        // Si ya está dentro de otro bloqueo de días completos (p. ej. vacaciones), se indica y no hace falta tocarlo.
+        cubiertoPor: (vigentes.find((b) => b.tipo !== 'feriado' && !b.horaDesde && b.desde <= f.fecha && b.hasta >= f.fecha) || {}).motivo || null,
       }));
-      return res.status(200).json({ ok: true, mes, hoy, feriados, bloqueos: vigentes });
+      return res.status(200).json({ ok: true, mes, hoy, feriados, bloqueos: vigentes, horario });
     }
 
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Método no permitido.' });
     const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const ahora = admin.firestore.FieldValue.serverTimestamp();
 
+    // Bloquear días completos o, con horaDesde/horaHasta, esas horas en cada día de atención del rango.
+    // Si hay citas vigentes dentro, primero se avisan (choques) y solo se bloquea con forzar:true. Las citas no se cancelan.
     if (body.accion === 'bloquear') {
       const { desde, hasta } = body;
-      const motivo = String(body.motivo || '').trim().slice(0, 80);
+      const motivo = String(body.motivo || '').trim().slice(0, 80) || 'No disponible';
       if (!agenda.esFecha(desde) || !agenda.esFecha(hasta) || hasta < desde) return res.status(400).json({ ok: false, error: 'Revisa las fechas: "hasta" no puede ser antes de "desde".' });
-      if ((Date.parse(hasta) - Date.parse(desde)) / DIA_MS > 120) return res.status(400).json({ ok: false, error: 'Máximo 120 días por bloqueo.' });
-      const ref = await bloqueos.add({ profesionalId: null, ...rango(desde, hasta), motivo: motivo || 'No disponible', tipo: 'manual', creadoEn: ahora });
-      return res.status(200).json({ ok: true, id: ref.id });
+      const porHoras = body.horaDesde != null || body.horaHasta != null;
+      const nDias = Math.round((Date.parse(hasta) - Date.parse(desde)) / DIA_MS) + 1;
+      if (nDias > (porHoras ? 62 : 121)) return res.status(400).json({ ok: false, error: porHoras ? 'Por horas, máximo 2 meses por bloqueo.' : 'Máximo 120 días por bloqueo.' });
+
+      const nuevos = []; // { inicio, fin, extra }
+      if (!porHoras) {
+        const r = rango(desde, hasta);
+        nuevos.push({ inicio: r.inicio.toMillis(), fin: r.fin.toMillis(), extra: {} });
+      } else {
+        if (!esHora(body.horaDesde) || !esHora(body.horaHasta) || agenda.aMin(body.horaHasta) <= agenda.aMin(body.horaDesde)) return res.status(400).json({ ok: false, error: 'Revisa las horas: "hasta" debe ser después de "de".' });
+        const horario = await horarioProfesional(db);
+        const [hd, hh2] = [hh(body.horaDesde), hh(body.horaHasta)];
+        for (let f = desde; f <= hasta; f = agenda.sumarDias(f, 1)) {
+          if (!(horario[agenda.diaSemana(f)] || []).length) continue; // días que no atiendes (sáb, dom)
+          nuevos.push({ inicio: agenda.instante(f, agenda.aMin(hd)), fin: agenda.instante(f, agenda.aMin(hh2)), extra: { horaDesde: hd, horaHasta: hh2 } });
+        }
+        if (!nuevos.length) return res.status(400).json({ ok: false, error: 'En esas fechas no hay días de atención.' });
+      }
+
+      if (!body.forzar) {
+        const choques = await citasQueChocan(db, nuevos, Date.now());
+        if (choques.length) return res.status(200).json({ ok: true, bloqueado: false, choques });
+      }
+
+      const grupo = nuevos.length > 1 ? crypto.randomUUID() : null;
+      const lote = db.batch();
+      const creados = nuevos.map((n) => {
+        const ref = bloqueos.doc();
+        const b = { profesionalId: null, inicio: ts(n.inicio), fin: ts(n.fin), motivo, tipo: 'manual', ...n.extra, ...(grupo ? { grupo } : {}), creadoEn: ahora };
+        lote.set(ref, b);
+        return { ref, b };
+      });
+      await lote.commit();
+      const fallos = await alCalendario(db, creados);
+      return res.status(200).json({ ok: true, bloqueado: true, dias: creados.length, calendario: fallos === 0 });
     }
 
     if (body.accion === 'feriado') {
       const f = agenda.esFecha(body.fecha) && feriadosDelAnio(Number(body.fecha.slice(0, 4))).find((x) => x.fecha === body.fecha);
       if (!f) return res.status(400).json({ ok: false, error: 'Esa fecha no es un feriado nacional.' });
       const ref = bloqueos.doc(`feriado-${f.fecha}`);
-      if (body.cerrado) await ref.set({ profesionalId: null, ...rango(f.fecha, f.fecha), motivo: `Feriado: ${f.nombre}`, tipo: 'feriado', creadoEn: ahora });
-      else await ref.delete();
+      const antes = await ref.get();
+      if (body.cerrado) {
+        if (antes.exists) return res.status(200).json({ ok: true });
+        const b = { profesionalId: null, ...rango(f.fecha, f.fecha), motivo: `Feriado: ${f.nombre}`, tipo: 'feriado', creadoEn: ahora };
+        await ref.set(b);
+        const fallos = await alCalendario(db, [{ ref, b }]);
+        return res.status(200).json({ ok: true, calendario: fallos === 0 });
+      }
+      if (antes.exists) { await ref.delete(); await quitarDeCalendario(db, [antes.data().gcalEventId]); }
       return res.status(200).json({ ok: true });
     }
 
-    if (body.accion === 'quitar') {
-      if (!body.id || typeof body.id !== 'string') return res.status(400).json({ ok: false, error: 'Falta el bloqueo.' });
-      await bloqueos.doc(body.id).delete();
+    // Quita un bloqueo (y todos los días de su grupo) de la app y de Google Calendar.
+    if (body.accion === 'quitar' || body.accion === 'calendario') {
+      if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta el bloqueo.' });
+      const snap = await bloqueos.doc(body.id).get();
+      if (!snap.exists) return res.status(200).json({ ok: true });
+      const docs = snap.data().grupo ? (await bloqueos.where('grupo', '==', snap.data().grupo).get()).docs : [snap];
+      if (body.accion === 'calendario') { // reintentar los que no llegaron a Google Calendar
+        const fallos = await alCalendario(db, docs.map((d) => ({ ref: d.ref, b: d.data() })));
+        return res.status(200).json({ ok: true, calendario: fallos === 0 });
+      }
+      const lote = db.batch();
+      docs.forEach((d) => lote.delete(d.ref));
+      await lote.commit();
+      await quitarDeCalendario(db, docs.map((d) => d.data().gcalEventId));
       return res.status(200).json({ ok: true });
     }
 

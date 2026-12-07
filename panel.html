@@ -34,6 +34,16 @@ label.campo{display:block;font-size:13px;color:var(--soft);margin-bottom:4px}
 .quitar{flex-shrink:0;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;font:600 13px Mulish,sans-serif;color:var(--red);cursor:pointer}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .vacio{color:var(--soft);font-size:14px;margin:0}
+select{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.sw.modo{margin-bottom:12px}.sw.modo button{flex:1;padding:11px 10px;font-size:14px}
+.atajos{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--soft);margin-bottom:4px}
+.atajos button{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;font:600 13px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
+.ayuda{font-size:13px;color:var(--soft);margin:4px 0 8px}
+.choque{background:#FDF3E1;color:#7A4F08;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+.choque ul{margin:6px 0 0;padding-left:18px}
+.etq{display:inline-block;font:700 11px Mulish,sans-serif;padding:2px 8px;border-radius:999px;margin-right:6px;vertical-align:1px;background:var(--mist);color:var(--blue-deep)}
+.etq.h{background:#FBEAF0;color:#8A3550}
+.sincal{color:#7A4F08}.sincal button{border:0;background:none;padding:0;font:700 13px Mulish,sans-serif;color:var(--blue-deep);text-decoration:underline;cursor:pointer}
 .msg{border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:14px}
 .msg.ok{background:var(--mist);color:var(--blue-deep)}
 .msg.err{background:var(--red-bg);color:var(--red)}
@@ -285,12 +295,25 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
     <section class="card">
       <p class="titulo">Bloquear otra fecha</p>
       <form id="bloqForm">
+        <div class="sw modo" id="modo">
+          <button type="button" class="on" data-modo="dia">Todo el día</button>
+          <button type="button" data-modo="horas">Solo unas horas</button>
+        </div>
         <div class="dos">
-          <div><label class="campo" for="desde">Desde</label><input type="date" id="desde" required></div>
-          <div><label class="campo" for="hasta">Hasta</label><input type="date" id="hasta" required></div>
+          <div><label class="campo" for="desde">Desde el día</label><input type="date" id="desde" required></div>
+          <div><label class="campo" for="hasta">Hasta el día</label><input type="date" id="hasta" required></div>
+        </div>
+        <div id="horasBox" hidden>
+          <div class="dos">
+            <div><label class="campo" for="horaDesde">De</label><select id="horaDesde"></select></div>
+            <div><label class="campo" for="horaHasta">Hasta</label><select id="horaHasta"></select></div>
+          </div>
+          <div class="atajos"><span>Atajos:</span><button type="button" id="atMan">Mañana</button><button type="button" id="atTar">Tarde</button></div>
+          <p class="ayuda" id="horasAyuda">Se bloquean esas horas en cada día de atención del rango.</p>
         </div>
         <label class="campo" for="motivo">Motivo</label>
-        <input id="motivo" maxlength="80" placeholder="Vacaciones, congreso…">
+        <input id="motivo" maxlength="80" placeholder="Vacaciones, congreso, trámite…">
+        <div class="choque" id="choque" hidden></div>
         <p style="margin:10px 0 0"><button class="btn" type="submit" id="bloqBtn">Bloquear</button></p>
       </form>
     </section>
@@ -357,17 +380,33 @@ async function cargar(m) {
     return fila;
   }));
 
+  horario = d.horario || {};
+  llenarHoras();
   const lista = $('lista');
   if (!d.bloqueos.length) lista.replaceChildren(el('p', 'vacio', 'No hay días bloqueados.'));
   else lista.replaceChildren(...d.bloqueos.map((b) => {
     const fila = el('div', 'fila');
-    const rango = b.desde === b.hasta ? corta(b.desde) : `${corta(b.desde)} – ${corta(b.hasta)}`;
-    fila.append(el('div', null, `${rango} · ${b.motivo}`));
+    const rango = b.desde === b.hasta ? `${DIA[diaDe(b.desde)]} ${corta(b.desde)}` : `${corta(b.desde)} – ${corta(b.hasta)}`;
+    const txt = el('div');
+    txt.append(el('span', b.horaDesde ? 'etq h' : 'etq', b.horaDesde ? 'Horas' : 'Día'));
+    txt.append(document.createTextNode(b.horaDesde ? `${rango} · ${b.horaDesde}–${b.horaHasta} · ${b.motivo}` : `${rango} · ${b.motivo}`));
+    if (b.horaDesde && b.dias > 1) txt.append(el('small', null, `${b.dias} días de atención`));
+    if (!b.enCalendario) {
+      const sc = el('small', 'sincal', 'No está en Google Calendar · ');
+      const r = el('button', null, 'Agregar'); r.type = 'button';
+      r.onclick = async () => {
+        r.disabled = true;
+        try { const x = await api('POST', { accion: 'calendario', id: b.id }); aviso(x.calendario ? 'Agregado a Google Calendar.' : 'Google Calendar no respondió. Prueba más tarde.', x.calendario ? 'ok' : 'err'); cargar(mes); }
+        catch (e) { aviso(e.message, 'err'); r.disabled = false; }
+      };
+      sc.append(r); txt.append(sc);
+    }
+    fila.append(txt);
     const q = el('button', 'quitar', 'Quitar'); q.type = 'button';
     q.onclick = async () => {
       if (q.dataset.ok !== '1') { q.dataset.ok = '1'; q.textContent = '¿Seguro?'; return; }
       q.disabled = true;
-      try { await api('POST', { accion: 'quitar', id: b.id }); aviso('Bloqueo quitado.', 'ok'); cargar(mes); }
+      try { await api('POST', { accion: 'quitar', id: b.id }); aviso('Bloqueo quitado (también de Google Calendar).', 'ok'); cargar(mes); }
       catch (e) { aviso(e.message, 'err'); q.disabled = false; }
     };
     fila.append(q);
@@ -391,16 +430,70 @@ $('prev').onclick = () => moverMes(-1);
 $('next').onclick = () => moverMes(1);
 $('desde').onchange = () => { if (!$('hasta').value || $('hasta').value < $('desde').value) $('hasta').value = $('desde').value; };
 
+// --- Bloquear: todo el día o solo unas horas ---
+let horario = {};
+let modo = 'dia';
+let forzar = false; // true después de ver el aviso de citas y tocar "Bloquear igual"
+const diaDe = (f) => ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'][new Date(f + 'T12:00:00Z').getUTCDay()];
+const aMin = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
+const aHora = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+function tramosAtencion() { // tramos del primer día que atiende (lun–vie iguales)
+  for (const k of ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom']) if ((horario[k] || []).length) return horario[k];
+  return [{ inicio: '8:00', fin: '19:00' }];
+}
+function llenarHoras() {
+  const t = tramosAtencion();
+  const abre = Math.min(...t.map((x) => aMin(x.inicio))), cierra = Math.max(...t.map((x) => aMin(x.fin)));
+  for (const [id, de, a] of [['horaDesde', abre, cierra - 15], ['horaHasta', abre + 15, cierra]]) {
+    const s = $(id), antes = s.value;
+    s.replaceChildren(...Array.from({ length: (a - de) / 15 + 1 }, (_, i) => el('option', null, aHora(de + i * 15))));
+    if (antes && [...s.options].some((o) => o.value === antes)) s.value = antes;
+  }
+  const [man, tar] = [t[0], t[t.length - 1]];
+  $('atMan').textContent = `Mañana ${aHora(aMin(man.inicio))}–${aHora(aMin(man.fin))}`;
+  $('atTar').textContent = `Tarde ${aHora(aMin(tar.inicio))}–${aHora(aMin(tar.fin))}`;
+  $('atTar').hidden = t.length < 2;
+  $('atMan').onclick = () => { $('horaDesde').value = aHora(aMin(man.inicio)); $('horaHasta').value = aHora(aMin(man.fin)); limpiarChoque(); };
+  $('atTar').onclick = () => { $('horaDesde').value = aHora(aMin(tar.inicio)); $('horaHasta').value = aHora(aMin(tar.fin)); limpiarChoque(); };
+  if (!antesLleno) { $('horaHasta').value = aHora(Math.min(aMin($('horaDesde').value) + 120, cierra)); antesLleno = true; }
+}
+let antesLleno = false;
+function limpiarChoque() { forzar = false; $('choque').hidden = true; $('bloqBtn').textContent = 'Bloquear'; }
+$('modo').querySelectorAll('button').forEach((b) => b.onclick = () => {
+  modo = b.dataset.modo;
+  $('modo').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  $('horasBox').hidden = modo !== 'horas';
+  limpiarChoque();
+});
+['desde', 'hasta', 'horaDesde', 'horaHasta'].forEach((id) => $(id).addEventListener('change', limpiarChoque));
+
 $('bloqForm').onsubmit = async (ev) => {
   ev.preventDefault();
   const desde = $('desde').value, hasta = $('hasta').value || desde;
   if (hasta < desde) return aviso('"Hasta" no puede ser antes de "Desde".', 'err');
+  const datos = { accion: 'bloquear', desde, hasta, motivo: $('motivo').value, forzar };
+  if (modo === 'horas') {
+    datos.horaDesde = $('horaDesde').value; datos.horaHasta = $('horaHasta').value;
+    if (aMin(datos.horaHasta) <= aMin(datos.horaDesde)) return aviso('La hora "Hasta" debe ser después de "De".', 'err');
+  }
   $('bloqBtn').disabled = true;
   try {
-    await api('POST', { accion: 'bloquear', desde, hasta, motivo: $('motivo').value });
-    aviso('Fechas bloqueadas.', 'ok');
-    $('bloqForm').reset();
-    cargar(mes);
+    const r = await api('POST', datos);
+    if (!r.bloqueado) {
+      const box = $('choque');
+      box.replaceChildren(el('b', null, r.choques.length === 1 ? 'Ojo: ahí hay 1 cita.' : `Ojo: ahí hay ${r.choques.length} citas.`));
+      const ul = el('ul');
+      r.choques.forEach((c) => ul.append(el('li', null, `${DIA[diaDe(c.fecha)]} ${corta(c.fecha)} · ${c.hora} · ${c.nombre}${c.codigo ? ' (' + c.codigo + ')' : ''}`)));
+      box.append(ul, el('div', null, 'El bloqueo no las cancela: tendrás que reprogramarlas con la paciente.'));
+      box.hidden = false;
+      forzar = true; $('bloqBtn').textContent = 'Bloquear igual';
+    } else {
+      const que = modo === 'horas' ? (r.dias === 1 ? 'Horas bloqueadas.' : `Horas bloqueadas en ${r.dias} días.`) : 'Fechas bloqueadas.';
+      aviso(r.calendario ? `${que} Ya están en Google Calendar.` : `${que} Google Calendar no respondió: usa "Agregar" en la lista.`, r.calendario ? 'ok' : 'err');
+      $('desde').value = $('hasta').value = $('motivo').value = '';
+      limpiarChoque();
+      cargar(mes);
+    }
   } catch (e) { aviso(e.message, 'err'); }
   $('bloqBtn').disabled = false;
 };

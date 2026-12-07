@@ -64,7 +64,27 @@ async function crearEvento(calId, ev) {
   return d.id;
 }
 
-const actualizarEvento = (calId, id, cambios) => pedir(`${base(calId)}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(cambios) });
+// Evento de un bloqueo del panel. Con hora (inicio/fin en ms) o de días completos (desde/hasta 'AAAA-MM-DD', ambos incluidos).
+async function crearBloqueo(calId, b) {
+  const conHora = b.inicio != null;
+  const sig = (f) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+  const d = await pedir(base(calId), {
+    method: 'POST',
+    body: JSON.stringify({
+      summary: b.titulo,
+      description: 'Bloqueado desde el panel de citas. Para quitarlo, usa el panel (Días bloqueados).',
+      start: conHora ? { dateTime: new Date(b.inicio).toISOString(), timeZone: 'America/Lima' } : { date: b.desde },
+      end: conHora ? { dateTime: new Date(b.fin).toISOString(), timeZone: 'America/Lima' } : { date: sig(b.hasta) },
+      colorId: '8', // grafito
+      transparency: 'opaque', // "Ocupado": así Acuity tampoco ofrece esas horas
+      reminders: { useDefault: false },
+      extendedProperties: { private: { app: 'citas-villamizar', tipo: 'bloqueo' } },
+    }),
+  });
+  return d.id;
+}
+
+const actualizarEvento =(calId, id, cambios) => pedir(`${base(calId)}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(cambios) });
 const borrarEvento = (calId, id) => pedir(`${base(calId)}/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 /**
@@ -109,4 +129,4 @@ async function probar(calId) {
   } catch (e) { return { ok: false, error: e.message, cuentaServicio: (() => { try { return leerCredenciales().client_email; } catch { return null; } })() }; }
 }
 
-module.exports = { token, calendarioId, ocupadosCalendario, crearEvento, actualizarEvento, borrarEvento, probar };
+module.exports = { token, calendarioId, ocupadosCalendario, crearEvento, crearBloqueo,actualizarEvento, borrarEvento, probar };
