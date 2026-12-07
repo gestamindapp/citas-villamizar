@@ -18,7 +18,8 @@ module.exports = async (req, res) => {
       leerConsultorio(db),
     ]);
     const calId = cal.calendarioId(consultorio.correoAvisos);
-    const [calendario, gmail, ocr, whatsapp] = await Promise.all([cal.probar(calId), correo.probar(), lector.probar(), wa.probar()]);
+    const [calendario, gmail, ocr, whatsapp, waSuscrita, waDiag] = await Promise.all([cal.probar(calId), correo.probar(), lector.probar(), wa.probar(), wa.configurado() ? wa.suscrita() : null, db.doc('tareas/whatsapp').get()]);
+    const ultimo = waDiag.exists ? waDiag.data().ultimoMensaje : null;
     res.status(200).json({
       ok: true,
       firebase: 'conectado',
@@ -33,7 +34,8 @@ module.exports = async (req, res) => {
       calendarioId: calId,
       ...(calendario.ok ? {} : { compartirCon: calendario.cuentaServicio }),
       whatsapp: whatsapp.ok ? (consultorio.whatsappActivo ? 'activo' : 'conectado') : whatsapp.error,
-      ...(whatsapp.ok ? { whatsappNumero: whatsapp.numero } : {}),
+      ...(whatsapp.ok ? { whatsappNumero: whatsapp.numero, whatsappRespuestas: waSuscrita === null ? 'no se pudo revisar' : waSuscrita ? 'conectadas' : 'cuenta sin suscribir a la app' } : {}),
+      whatsappUltimoMensaje: ultimo ? { en: ultimo.en.toDate().toISOString(), error: ultimo.error || null } : null,
       hora: new Date().toISOString(),
     });
   } catch (e) {

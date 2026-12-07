@@ -25,15 +25,18 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).send('');
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
   const db = getDb();
+  // Diagnóstico (sin datos de pacientes): cuándo llegó el último aviso de Meta y si algo falló. Se ve en /estado.
+  const diag = { en: admin.firestore.Timestamp.now(), mensajes: 0, estados: 0, error: null };
   try {
     for (const entry of body.entry || []) {
       for (const change of entry.changes || []) {
         const v = change.value || {};
-        for (const s of v.statuses || []) await estado(db, s).catch((e) => console.error('WA estado', e.message));
-        for (const m of v.messages || []) await mensaje(db, m, req).catch((e) => console.error('WA mensaje', e.message));
+        for (const s of v.statuses || []) { diag.estados++; await estado(db, s).catch((e) => { diag.error = 'estado: ' + e.message; console.error('WA estado', e.message); }); }
+        for (const m of v.messages || []) { diag.mensajes++; await mensaje(db, m, req).catch((e) => { diag.error = 'respuesta: ' + e.message; console.error('WA mensaje', e.message); }); }
       }
     }
-  } catch (e) { console.error('WA webhook', e); }
+  } catch (e) { diag.error = e.message; console.error('WA webhook', e); }
+  await db.doc('tareas/whatsapp').set(diag.mensajes ? { ultimoMensaje: diag } : { ultimoEstado: diag }, { merge: true }).catch(() => {});
   // Siempre 200: si no, Meta reintenta el mismo aviso muchas veces.
   return res.status(200).json({ ok: true });
 };

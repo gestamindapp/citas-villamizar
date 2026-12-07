@@ -86,5 +86,10 @@ const crearPlantilla = (def) => api(`${process.env.WHATSAPP_WABA_ID}/message_tem
 const borrarPlantilla = (nombre) => api(`${process.env.WHATSAPP_WABA_ID}/message_templates?name=${encodeURIComponent(nombre)}`, { method: 'DELETE' });
 // Conecta la cuenta de WhatsApp a la app (para recibir las respuestas de las pacientes).
 const suscribir = () => api(`${process.env.WHATSAPP_WABA_ID}/subscribed_apps`, { method: 'POST' });
+// ¿La cuenta de WhatsApp está conectada a alguna app para recibir las respuestas?
+async function suscrita() {
+  try { const d = await api(`${process.env.WHATSAPP_WABA_ID}/subscribed_apps`); return (d.data || []).length > 0; }
+  catch (e) { return null; }
+}
 
-module.exports = { configurado, numero, limpio, base, enviarPlantilla, enviarTexto, enviarBotones, enviarEnlace, probar, estadoPlantillas, crearPlantilla, borrarPlantilla, suscribir };
+module.exports = { configurado, numero, limpio, base, enviarPlantilla, enviarTexto, enviarBotones, enviarEnlace, probar, estadoPlantillas, crearPlantilla, borrarPlantilla, suscribir, suscrita };
