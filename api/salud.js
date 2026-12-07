@@ -35,7 +35,7 @@ module.exports = async (req, res) => {
       ...(calendario.ok ? {} : { compartirCon: calendario.cuentaServicio }),
       whatsapp: whatsapp.ok ? (consultorio.whatsappActivo ? 'activo' : 'conectado') : whatsapp.error,
       ...(whatsapp.ok ? { whatsappNumero: whatsapp.numero, whatsappRespuestas: waSuscrita === null ? 'no se pudo revisar' : waSuscrita ? 'conectadas' : 'cuenta sin suscribir a la app' } : {}),
-      whatsappUltimoMensaje: ultimo ? { en: ultimo.en.toDate().toISOString(), error: ultimo.error || null } : null,
+      whatsappUltimoMensaje: ultimo ? { en: ultimo.en.toDate().toISOString(), error: ultimo.error || null, campos: ultimo.campos || null } : null,
       hora: new Date().toISOString(),
     });
   } catch (e) {

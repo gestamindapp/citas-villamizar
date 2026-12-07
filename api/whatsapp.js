@@ -32,7 +32,7 @@ module.exports = async (req, res) => {
       for (const change of entry.changes || []) {
         const v = change.value || {};
         for (const s of v.statuses || []) { diag.estados++; await estado(db, s).catch((e) => { diag.error = 'estado: ' + e.message; console.error('WA estado', e.message); }); }
-        for (const m of v.messages || []) { diag.mensajes++; await mensaje(db, m, req).catch((e) => { diag.error = 'respuesta: ' + e.message; console.error('WA mensaje', e.message); }); }
+        for (const m of v.messages || []) { diag.mensajes++; diag.campos = { mensaje: Object.keys(m).sort(), contacto: Object.keys((v.contacts || [])[0] || {}).sort() }; await mensaje(db, m, req, v.contacts).catch((e) => { diag.error = 'respuesta: ' + e.message; console.error('WA mensaje', e.message); }); }
       }
     }
   } catch (e) { diag.error = e.message; console.error('WA webhook', e); }
@@ -57,8 +57,11 @@ async function estado(db, s) {
   }
 }
 
-async function mensaje(db, m, req) {
-  const de = m.from;
+async function mensaje(db, m, req, contactos = []) {
+  // Número de la paciente; si usa nombre de usuario en WhatsApp, Meta puede mandar solo su BSUID ("PE.1234…").
+  const c0 = contactos.find((c) => c.user_id === m.from_user_id || c.wa_id === m.from) || contactos[0] || {};
+  const de = (/^\d{8,15}$/.test(String(m.from || '')) && m.from) || c0.wa_id || m.from_user_id || c0.user_id || m.from;
+  if (!de) throw new Error('el aviso de Meta no trajo remitente');
   // Desde que la paciente escribe, WhatsApp deja mandarle mensajes libres durante 24 h.
   await db.doc(`waContactos/${de}`).set({ ultimoEn: admin.firestore.Timestamp.now() }, { merge: true }).catch(() => {});
   const payload = m.type === 'button' ? m.button && m.button.payload

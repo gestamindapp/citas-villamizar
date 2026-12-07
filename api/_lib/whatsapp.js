@@ -54,7 +54,12 @@ async function enviarPlantilla(cel, v, { params = [], token, respuestas = [] } =
 }
 
 // Respuestas libres (solo dentro de las 24 h después de que la paciente escribió).
-const mensaje = (to, contenido) => api(`${process.env.WHATSAPP_PHONE_ID}/messages`, { method: 'POST', body: { messaging_product: 'whatsapp', recipient_type: 'individual', to, ...contenido } });
+// destino: número ("51987654321") o, si la paciente usa nombre de usuario en WhatsApp, su BSUID ("PE.1234…").
+const aQuien = (destino) => (/^\d{8,15}$/.test(String(destino)) ? { to: String(destino) } : { recipient: String(destino) });
+const mensaje = (destino, contenido) => {
+  if (!destino) throw new Error('No se sabe a quién responder (el aviso de Meta no trajo número ni identificador).');
+  return api(`${process.env.WHATSAPP_PHONE_ID}/messages`, { method: 'POST', body: { messaging_product: 'whatsapp', recipient_type: 'individual', ...aQuien(destino), ...contenido } });
+};
 const enviarTexto = (to, texto) => mensaje(to, { type: 'text', text: { body: texto } });
 // botones: [{ id, titulo }] (máx. 3, títulos de hasta 20 letras)
 const enviarBotones = (to, texto, botones) => mensaje(to, {
