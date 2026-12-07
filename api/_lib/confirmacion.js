@@ -201,4 +201,4 @@ async function alCancelar(db, id, { pagoNoLlego } = {}) {
   }
 }
 
-module.exports = { whatsappActivo, anotarMensaje, valoresWa, lineaPago, leerTodo, enlaceCalendario, alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };
+module.exports = { descripcionEvento, whatsappActivo, anotarMensaje, valoresWa, lineaPago, leerTodo, enlaceCalendario, alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };

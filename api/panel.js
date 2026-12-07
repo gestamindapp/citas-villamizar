@@ -13,6 +13,9 @@
 // POST {accion:'bloquear', desde, hasta, motivo, horaDesde?, horaHasta?, forzar?} → días completos o esas horas cada día
 // POST {accion:'feriado', fecha, cerrado:true|false}
 // POST {accion:'quitar'|'calendario', id}  → quitar (con su grupo) / reintentar Google Calendar
+// GET  ?vista=pacientes&q=…          → buscar pacientes · ?vista=paciente&id=… → ficha con sus citas
+// GET  ?vista=registro · ?vista=exportar · ?vista=desde-cero → registro de cambios, copia para Excel, resumen antes de borrar todo
+// POST {accion:'paciente', op:'editar'|'desbloquear'|'borrar'|'desde-cero', …}
 // Provisional hasta el Módulo 3 (inicio de sesión del personal).
 const crypto = require('crypto');
 const { admin, getDb } = require('./_lib/firebase');
@@ -25,6 +28,7 @@ const { edadEn } = require('./_lib/paciente');
 const { alConfirmar, alPagoRecibido, alCancelar } = require('./_lib/confirmacion');
 const wa = require('./_lib/whatsapp');
 const watextos = require('./_lib/watextos');
+const pacientes = require('./_lib/pacientes');
 
 function claveValida(req) {
   const esperada = process.env.ADMIN_CLAVE || '';
@@ -139,6 +143,15 @@ module.exports = async (req, res) => {
       const textos = await watextos.vistaPanel(db);
       return res.status(200).json({ ok: true, configurado: wa.configurado(), activo: !!consultorio.whatsappActivo, conexion, ...textos, webhook: !!process.env.WHATSAPP_VERIFY_TOKEN });
     }
+    if (req.method === 'GET' && req.query.vista === 'pacientes') return res.status(200).json({ ok: true, ...(await pacientes.listar(db, String(req.query.q || '').slice(0, 60))) });
+    if (req.method === 'GET' && req.query.vista === 'paciente') {
+      if (!pacientes.idValido(req.query.id)) return res.status(400).json({ ok: false, error: 'Falta la paciente.' });
+      const p = await pacientes.ficha(db, req.query.id);
+      return p ? res.status(200).json({ ok: true, paciente: p, motivos: pacientes.MOTIVOS }) : res.status(404).json({ ok: false, error: 'Esta paciente ya no existe.' });
+    }
+    if (req.method === 'GET' && req.query.vista === 'registro') return res.status(200).json({ ok: true, registro: await pacientes.leerRegistro(db) });
+    if (req.method === 'GET' && req.query.vista === 'exportar') return res.status(200).json({ ok: true, filas: await pacientes.exportar(db) });
+    if (req.method === 'GET' && req.query.vista === 'desde-cero') return res.status(200).json({ ok: true, ...(await pacientes.resumenDesdeCero(db)), texto: pacientes.TEXTO_DESDE_CERO });
     if (req.method === 'GET' && req.query.vista === 'captura') {
       const id = String(req.query.id || '');
       if (!id || id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
@@ -323,6 +336,18 @@ module.exports = async (req, res) => {
         return res.status(200).json({ ok: true });
       }
       return res.status(400).json({ ok: false, error: 'Acción de WhatsApp no reconocida.' });
+    }
+
+    if (body.accion === 'paciente') {
+      let r;
+      if (body.op === 'desde-cero') r = await pacientes.desdeCero(db, body);
+      else if (!pacientes.idValido(body.id)) return res.status(400).json({ ok: false, error: 'Falta la paciente.' });
+      else if (body.op === 'editar') r = await pacientes.editar(db, body.id, body.datos);
+      else if (body.op === 'desbloquear') r = await pacientes.desbloquear(db, body.id);
+      else if (body.op === 'borrar') r = await pacientes.borrar(db, body.id, body);
+      else return res.status(400).json({ ok: false, error: 'Acción no reconocida.' });
+      if (r.error) return res.status(r.bloqueo ? 409 : 400).json({ ok: false, error: r.error });
+      return res.status(200).json({ ok: true, ...r });
     }
 
     if (body.accion === 'consultorio') {

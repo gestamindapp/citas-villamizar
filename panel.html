@@ -115,6 +115,19 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .et{border:1.5px solid var(--blue);background:#fff;border-radius:8px;padding:6px 9px;font:700 13px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer;min-height:36px}
 .prevw{margin-top:8px;background:#ECEFF1;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5;white-space:pre-line}
 .prevw small{display:block;font:700 11px Mulish,sans-serif;letter-spacing:.04em;color:var(--soft);margin-bottom:4px;white-space:normal}
+.pac{width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;min-height:44px}
+.pac:first-of-type{border-top:0}
+.pac small{display:block;color:var(--soft);font-size:13px}
+.chp{flex-shrink:0;font:700 12px Mulish,sans-serif;padding:3px 9px;border-radius:999px;background:var(--line);color:var(--soft)}
+.chp.az{background:var(--mist);color:#2D6578}.chp.am{background:#FDF3E1;color:#7A4F08}.chp.ve{background:#E6F2EC;color:#22573F}.chp.ro{background:var(--red-bg);color:var(--red)}
+.peligro{border:1.5px solid #E8C4C4;background:#fff;color:var(--red);border-radius:10px;padding:11px;font:700 14px Mulish,sans-serif;width:100%;cursor:pointer}
+.btnRojo{background:#B23A3A}
+.cuidado{border:2px solid #E8C4C4}
+.volver{border:0;background:none;color:var(--blue-deep);font:700 14px Mulish,sans-serif;padding:6px 0;margin:-6px 0 8px;cursor:pointer}
+.regFila{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.regFila:first-child{border-top:0}
+.regFila small{display:block;color:var(--soft);font-size:13px}
+.regFila .chp{width:96px;text-align:center}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -139,11 +152,101 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
       <button type="button" data-tab="serv">Servicios</button>
       <button type="button" data-tab="cons">Consultorio</button>
       <button type="button" data-tab="wa">WhatsApp</button>
+      <button type="button" data-tab="pac">Pacientes</button>
     </nav>
 
     <div id="tab-citas">
       <div id="citas"><p class="vacio">Cargando…</p></div>
       <p class="vacio" style="margin-top:14px;font-size:13px">Se actualiza solo cada minuto. Las citas que no pagan el abono a tiempo dejan la hora libre para otras pacientes.</p>
+    </div>
+
+    <div id="tab-pac" hidden>
+      <div id="pacLista">
+        <section class="card">
+          <label class="campo" for="pacBuscar">Buscar paciente</label>
+          <input type="search" id="pacBuscar" placeholder="DNI, nombre o celular" autocomplete="off">
+          <p class="vacio" id="pacTotal" style="margin:10px 0 4px;font-size:13px"></p>
+          <div id="pacFilas"><p class="vacio">Cargando…</p></div>
+        </section>
+        <section class="card">
+          <p class="titulo">Registro de cambios</p>
+          <p class="vacio" style="font-size:13px;margin-bottom:10px">Cada corrección, desbloqueo y eliminación queda anotada. Nadie puede editar ni borrar esas anotaciones desde la app.</p>
+          <button type="button" class="btn2" id="pacVerRegistro" style="width:100%">Ver registro</button>
+        </section>
+        <section class="card">
+          <p class="titulo" style="color:var(--red)">Zona de cuidado</p>
+          <button type="button" class="btn2" id="pacCopia" style="width:100%;margin-bottom:8px">Descargar copia de pacientes y citas (Excel)</button>
+          <button type="button" class="peligro" id="pacCero">Empezar desde cero…</button>
+          <p class="vacio" style="font-size:13px;margin-top:8px">Para terminar la marcha blanca: borra todas las pacientes y citas, pero mantiene servicios, horarios y configuración.</p>
+        </section>
+      </div>
+
+      <div id="pacFicha" hidden>
+        <button type="button" class="volver" data-volver>← Volver a la lista</button>
+        <form class="card" id="pacForm" novalidate>
+          <p class="titulo" id="pacTitulo"></p>
+          <div class="dos">
+            <div><label class="campo" for="fTipo">Documento</label><select id="fTipo"><option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PAS">Pasaporte</option></select></div>
+            <div><label class="campo" for="fDni">Número</label><input id="fDni" autocomplete="off"></div>
+          </div>
+          <div class="dos">
+            <div><label class="campo" for="fNombres">Nombres</label><input id="fNombres" autocomplete="off"></div>
+            <div><label class="campo" for="fApellidos">Apellidos</label><input id="fApellidos" autocomplete="off"></div>
+          </div>
+          <div class="dos">
+            <div><label class="campo" for="fNac">Fecha de nacimiento</label><input id="fNac" type="date"></div>
+            <div><label class="campo" for="fCel">Celular</label><input id="fCel" inputmode="numeric" autocomplete="off"></div>
+          </div>
+          <label class="campo" for="fCorreo">Correo (opcional)</label>
+          <input id="fCorreo" type="email" autocomplete="off" style="margin-bottom:12px">
+          <button type="submit" class="btn" id="pacGuardar">Guardar cambios</button>
+          <p class="vacio" id="pacNota" style="font-size:13px;margin-top:8px"></p>
+        </form>
+        <section class="card" id="pacBloqueo" hidden style="background:#FFFBF3;border-color:#F1DDB5">
+          <div class="fila" style="padding:0"><div><b>Documento bloqueado</b><small id="pacBloqueoTxt"></small></div><button type="button" class="btn2" id="pacDesbloquear">Desbloquear</button></div>
+        </section>
+        <section class="card">
+          <p class="titulo">Sus citas</p>
+          <div id="pacCitas"></div>
+        </section>
+        <button type="button" class="peligro" id="pacBorrarAbrir">Borrar paciente…</button>
+        <section class="card cuidado" id="pacBorrar" hidden style="margin-top:14px">
+          <p class="titulo" style="color:var(--red)" id="pacBorrarTit"></p>
+          <div id="pacBorrarInfo" style="font-size:14px"></div>
+          <div id="pacBorrarForm">
+            <label class="campo" for="pacMotivo" style="margin-top:10px">Motivo</label>
+            <select id="pacMotivo"></select>
+            <label class="campo" for="pacConfirma" style="margin-top:10px">Escribe su número de documento para confirmar</label>
+            <input id="pacConfirma" autocomplete="off">
+            <div class="acciones"><button type="button" class="no" style="color:var(--ink)" id="pacBorrarNo">Cancelar</button><button type="button" class="si btnRojo" id="pacBorrarSi">Borrar para siempre</button></div>
+            <p class="vacio" style="font-size:13px;margin-top:8px">Queda anotado en el registro de cambios.</p>
+          </div>
+        </section>
+      </div>
+
+      <div id="pacRegistro" hidden>
+        <button type="button" class="volver" data-volver>← Volver a la lista</button>
+        <section class="card">
+          <p class="titulo">Registro de cambios</p>
+          <div class="sw modo" id="regFiltro"><button type="button" data-f="" class="on">Todos</button><button type="button" data-f="correccion">Correcciones</button><button type="button" data-f="eliminacion">Eliminaciones</button></div>
+          <div id="regFilas"><p class="vacio">Cargando…</p></div>
+        </section>
+        <button type="button" class="btn2" id="regDescargar" style="width:100%">Descargar registro (Excel)</button>
+        <p class="vacio" style="font-size:13px;margin-top:10px">Más adelante pasará a un archivero que nadie puede modificar durante 10 años, y "panel" se cambiará por el correo de quien hizo el cambio.</p>
+      </div>
+
+      <div id="pacCeroVista" hidden>
+        <button type="button" class="volver" data-volver>← Volver a la lista</button>
+        <section class="card cuidado">
+          <p class="titulo" style="color:var(--red)">Empezar desde cero</p>
+          <div id="ceroInfo" style="font-size:14px"><p class="vacio">Revisando…</p></div>
+          <div id="ceroForm" hidden>
+            <label class="campo" for="ceroTexto" style="margin-top:10px">Escribe BORRAR TODO para confirmar</label>
+            <input id="ceroTexto" autocomplete="off">
+            <div class="acciones"><button type="button" class="no" style="color:var(--ink)" data-volver>Cancelar</button><button type="button" class="si btnRojo" id="ceroSi">Borrar todo</button></div>
+          </div>
+        </section>
+      </div>
     </div>
 
     <div id="tab-serv" hidden>
@@ -1025,11 +1128,211 @@ async function activarWa(si) {
 $('waSi').onclick = () => activarWa(true);
 $('waNo').onclick = () => activarWa(false);
 
+// ---------- Pacientes ----------
+let pacActual = null;
+const DIAS_C = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+function cuandoCorto(ms, conHora = true) {
+  const d = new Date(ms - 5 * 3600000);
+  const h = d.getUTCHours(), m = d.getUTCMinutes();
+  return `${DIAS_C[d.getUTCDay()]} ${d.getUTCDate()} ${MESC[d.getUTCMonth()]}${d.getUTCFullYear() !== new Date().getUTCFullYear() ? ' ' + d.getUTCFullYear() : ''}` +
+    (conHora ? `, ${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}` : '');
+}
+const celTxt = (c) => String(c || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+function verPac(id) { for (const v of ['pacLista', 'pacFicha', 'pacRegistro', 'pacCeroVista']) $(v).hidden = v !== id; window.scrollTo(0, 0); }
+document.querySelectorAll('#tab-pac [data-volver]').forEach((b) => { b.onclick = () => { verPac('pacLista'); buscarPacientes().catch((e) => aviso(e.message, 'err')); }; });
+
+// Copia en un archivo que abre Excel (separado por ";" como usa Excel en español).
+function descargarCsv(nombre, columnas, filas) {
+  const celda = (v) => { const t = String(v == null ? '' : v); return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const texto = [columnas.map((c) => celda(c[1])).join(';'), ...filas.map((f) => columnas.map((c) => celda(f[c[0]])).join(';'))].join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + texto], { type: 'text/csv;charset=utf-8' }));
+  a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const hoyTxt = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+async function descargarCopia() {
+  const d = await api('GET', 'vista=exportar');
+  descargarCsv(`copia-pacientes-y-citas-${hoyTxt()}.csv`, [['documento', 'Documento'], ['nombres', 'Nombres'], ['apellidos', 'Apellidos'], ['nacimiento', 'Nacimiento'], ['celular', 'Celular'], ['correo', 'Correo'], ['saldo', 'Saldo a favor'],
+    ['codigo', 'Código cita'], ['cita', 'Fecha y hora'], ['servicio', 'Servicio'], ['estado', 'Estado'], ['precio', 'Precio'], ['abono', 'Abono'], ['operacion', 'N.º operación'], ['reservadaEn', 'Reservada el']], d.filas);
+  return d.filas.length;
+}
+$('pacCopia').onclick = () => descargarCopia().catch((e) => aviso(e.message, 'err'));
+
+async function buscarPacientes() {
+  const q = $('pacBuscar').value.trim();
+  const d = await api('GET', 'vista=pacientes&q=' + encodeURIComponent(q));
+  if (q !== $('pacBuscar').value.trim()) return; // llegó tarde: ya se escribió otra cosa
+  $('pacTotal').textContent = q ? `${d.encontradas} de ${d.total} pacientes${d.encontradas > 50 ? ' (se muestran 50)' : ''}` : `${d.total} pacientes · las más recientes primero`;
+  const cont = $('pacFilas'); cont.replaceChildren();
+  if (!d.pacientes.length) { cont.append(el('p', 'vacio', q ? 'No se encontró ninguna paciente.' : 'Todavía no hay pacientes.')); return; }
+  for (const p of d.pacientes) {
+    const b = el('button', 'pac'); b.type = 'button';
+    const izq = el('div'); izq.append(el('b', null, p.nombre), el('small', null, `${p.documento}${p.celular ? ' · ' + celTxt(p.celular) : ''}`));
+    const chip = p.bloqueada ? el('span', 'chp am', `Bloqueada ${p.minutosBloqueo} min`)
+      : p.proxima ? el('span', 'chp az', 'Cita ' + cuandoCorto(p.proxima, false))
+      : p.saldo ? el('span', 'chp ve', `A favor S/ ${p.saldo}`) : el('span', 'chp', 'Sin citas próximas');
+    b.append(izq, chip);
+    b.onclick = () => abrirFicha(p.id).catch((e) => aviso(e.message, 'err'));
+    cont.append(b);
+  }
+}
+$('pacBuscar').oninput = () => { clearTimeout(buscarPacientes.t); buscarPacientes.t = setTimeout(() => buscarPacientes().catch((e) => aviso(e.message, 'err')), 300); };
+
+const ESTADO_C = { confirmada: ['ve', 'Confirmada'], pendiente: ['am', 'Por confirmar'], vencida: ['', 'Vencida'], cancelada: ['ro', 'Cancelada'], atendida: ['', 'Atendida'], no_asistio: ['', 'No asistió'] };
+async function abrirFicha(id) {
+  const d = await api('GET', 'vista=paciente&id=' + encodeURIComponent(id));
+  const p = d.paciente; pacActual = p;
+  $('pacTitulo').textContent = `${p.nombres} ${p.apellidos}`;
+  $('fTipo').value = p.tipoDoc; $('fDni').value = p.dni; $('fNombres').value = p.nombres; $('fApellidos').value = p.apellidos;
+  $('fNac').value = p.fechaNacimiento; $('fCel').value = celTxt(p.celular); $('fCorreo').value = p.correo;
+  const prox = p.citas.filter((c) => !c.pasada && c.estado !== 'cancelada').length;
+  $('pacNota').textContent = prox ? `Al guardar se actualiza solo en ${prox === 1 ? 'su cita próxima' : `sus ${prox} citas próximas`}, en Google Calendar y en los recordatorios. Las citas pasadas quedan como historial.` : 'No tiene citas próximas. Las citas pasadas quedan como historial.';
+  $('pacBloqueo').hidden = !p.bloqueada;
+  $('pacBloqueoTxt').textContent = `Escribió mal su fecha de nacimiento 5 veces · se libera sola en ${p.minutosBloqueo} min`;
+  const cont = $('pacCitas'); cont.replaceChildren();
+  if (!p.citas.length) cont.append(el('p', 'vacio', 'No tiene citas.'));
+  for (const c of p.citas) {
+    const f = el('div', 'fila');
+    const izq = el('div'); izq.append(document.createTextNode(c.servicio), el('small', null, `${cuandoCorto(c.inicio)} · ${c.codigo}${c.pasada ? ' · historial' : ''}`));
+    const [cls, txt] = ESTADO_C[c.estado] || ['', c.estado];
+    f.append(izq, el('span', 'chp ' + cls, txt));
+    cont.append(f);
+  }
+  $('pacMotivo').replaceChildren(el('option', null, 'Elige un motivo'), ...d.motivos.map((m) => el('option', null, m)));
+  $('pacMotivo').options[0].value = '';
+  $('pacBorrar').hidden = true; $('pacBorrarAbrir').hidden = false;
+  verPac('pacFicha');
+}
+
+$('pacForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const b = $('pacGuardar'); b.disabled = true;
+  try {
+    const datos = { tipoDoc: $('fTipo').value, dni: $('fDni').value, nombres: $('fNombres').value, apellidos: $('fApellidos').value, fechaNacimiento: $('fNac').value, celular: $('fCel').value, correo: $('fCorreo').value };
+    const d = await api('POST', { accion: 'paciente', op: 'editar', id: pacActual.id, datos });
+    if (d.sinCambios) aviso('No hay cambios que guardar.', 'ok');
+    else aviso(`Guardado. ${d.citasActualizadas ? `Se actualizó en ${d.citasActualizadas === 1 ? 'su cita próxima' : `sus ${d.citasActualizadas} citas próximas`}.` : ''}${d.calendario === false ? ' Google Calendar no respondió: revisa /estado.' : ''}`, d.calendario === false ? 'err' : 'ok');
+    await abrirFicha(d.id || pacActual.id);
+  } catch (e) { aviso(e.message, 'err'); }
+  b.disabled = false;
+};
+
+$('pacDesbloquear').onclick = async () => {
+  try { await api('POST', { accion: 'paciente', op: 'desbloquear', id: pacActual.id }); aviso('Listo: ya puede reservar de nuevo.', 'ok'); await abrirFicha(pacActual.id); }
+  catch (e) { aviso(e.message, 'err'); }
+};
+
+$('pacBorrarAbrir').onclick = () => {
+  const p = pacActual;
+  const confirmadas = p.confirmadas || [];
+  const prox = p.citas.filter((c) => !c.pasada && c.estado !== 'cancelada');
+  const eventos = p.citas.filter((c) => c.estado === 'confirmada').length;
+  $('pacBorrarTit').textContent = `¿Borrar a ${p.nombres.split(' ')[0]} ${p.apellidos.split(' ')[0]}?`;
+  const info = $('pacBorrarInfo'); info.replaceChildren();
+  if (confirmadas.length) {
+    info.append(el('p', 'choque', `No se puede borrar todavía: tiene ${confirmadas.length === 1 ? 'una cita confirmada' : `${confirmadas.length} citas confirmadas`} (${confirmadas.join(', ')}). Cancélala primero en la pestaña Citas.`));
+    $('pacBorrarForm').hidden = true;
+  } else {
+    info.append(el('p', null, 'Se borrará para siempre:'));
+    const ul = el('ul'); ul.style.margin = '4px 0 0'; ul.style.paddingLeft = '20px';
+    ul.append(el('li', null, 'Su ficha'), el('li', null, p.citas.length ? `${p.citas.length === 1 ? 'Su cita' : `Sus ${p.citas.length} citas`}${prox.length ? ' (las horas quedan libres)' : ''}` : 'No tiene citas'));
+    if (eventos) ul.append(el('li', null, `${eventos} evento${eventos > 1 ? 's' : ''} en Google Calendar`));
+    ul.append(el('li', null, 'Sus capturas de abono y avisos de WhatsApp'));
+    info.append(ul);
+    if (p.saldo) info.append(el('p', 'choque', `Ojo: tiene S/ ${p.saldo} a favor. Se perderá al borrarla.`));
+    $('pacBorrarForm').hidden = false;
+  }
+  $('pacConfirma').value = ''; $('pacMotivo').value = '';
+  $('pacBorrar').hidden = false; $('pacBorrarAbrir').hidden = true;
+  $('pacBorrar').scrollIntoView({ behavior: 'smooth' });
+};
+$('pacBorrarNo').onclick = () => { $('pacBorrar').hidden = true; $('pacBorrarAbrir').hidden = false; };
+$('pacBorrarSi').onclick = async () => {
+  if (!$('pacMotivo').value) return aviso('Elige el motivo.', 'err');
+  const b = $('pacBorrarSi'); b.disabled = true;
+  try {
+    const d = await api('POST', { accion: 'paciente', op: 'borrar', id: pacActual.id, motivo: $('pacMotivo').value, confirmacion: $('pacConfirma').value });
+    aviso(`Paciente borrada${d.citas ? (d.citas === 1 ? ' con su cita' : ` con sus ${d.citas} citas`) : ''}.${d.calendario === false ? ' Algún evento de Google Calendar no se pudo quitar: bórralo a mano.' : ''}`, d.calendario === false ? 'err' : 'ok');
+    verPac('pacLista'); await buscarPacientes();
+  } catch (e) { aviso(e.message, 'err'); }
+  b.disabled = false;
+};
+
+// Registro (solo lectura)
+const REG = { correccion: ['az', 'Corrección'], desbloqueo: ['ve', 'Desbloqueo'], eliminacion: ['ro', 'Eliminación'], 'desde-cero': ['am', 'Desde cero'] };
+let registro = [], regFiltro = '';
+function detalleReg(r) {
+  if (r.tipo === 'correccion') return r.cambios.map((c) => `${c.campo}: ${c.antes || '(vacío)'} → ${c.despues || '(vacío)'}`);
+  if (r.tipo === 'eliminacion') return [`Motivo: ${r.motivo}${r.citas.length ? ` · ${r.citas.length} cita${r.citas.length > 1 ? 's' : ''} borrada${r.citas.length > 1 ? 's' : ''} (${r.citas.join(', ')})` : ''}${r.saldo ? ` · tenía S/ ${r.saldo} a favor` : ''}`];
+  if (r.tipo === 'desde-cero') return [`${r.pacientes} pacientes y ${r.citasBorradas} citas${r.copia ? ' · copia Excel descargada' : ''}`];
+  return [];
+}
+function pintarRegistro() {
+  const cont = $('regFilas'); cont.replaceChildren();
+  const lista = registro.filter((r) => !regFiltro || r.tipo === regFiltro);
+  if (!lista.length) { cont.append(el('p', 'vacio', 'Todavía no hay anotaciones.')); return; }
+  for (const r of lista) {
+    const f = el('div', 'regFila');
+    const [cls, txt] = REG[r.tipo] || ['', r.tipo];
+    const der = el('div');
+    const t = el('div'); t.append(el('b', null, r.nombre)); if (r.documento) t.append(document.createTextNode(' · ' + r.documento));
+    der.append(t, ...detalleReg(r).map((x) => el('small', null, x)), el('small', null, `${r.en ? cuandoCorto(r.en) : ''} · ${r.por}`));
+    f.append(el('span', 'chp ' + cls, txt), der);
+    cont.append(f);
+  }
+}
+$('pacVerRegistro').onclick = async () => {
+  verPac('pacRegistro');
+  try { registro = (await api('GET', 'vista=registro')).registro; pintarRegistro(); } catch (e) { aviso(e.message, 'err'); }
+};
+document.querySelectorAll('#regFiltro button').forEach((b) => { b.onclick = () => { regFiltro = b.dataset.f; document.querySelectorAll('#regFiltro button').forEach((x) => x.classList.toggle('on', x === b)); pintarRegistro(); }; });
+$('regDescargar').onclick = () => {
+  const fecha = (ms) => (ms ? new Date(ms - 5 * 3600000).toISOString().slice(0, 16).replace('T', ' ') : '');
+  descargarCsv(`registro-de-cambios-${hoyTxt()}.csv`, [['fecha', 'Fecha y hora'], ['tipo', 'Tipo'], ['nombre', 'Paciente'], ['documento', 'Documento'], ['detalle', 'Detalle'], ['por', 'Hecho por']],
+    registro.map((r) => ({ fecha: fecha(r.en), tipo: (REG[r.tipo] || [, r.tipo])[1], nombre: r.nombre, documento: r.documento, detalle: detalleReg(r).join(' | '), por: r.por })));
+};
+
+// Empezar desde cero: primero se descarga la copia, luego se muestra qué se borra.
+let copiaHecha = false;
+$('pacCero').onclick = async () => {
+  verPac('pacCeroVista'); $('ceroForm').hidden = true; $('ceroTexto').value = '';
+  const info = $('ceroInfo'); info.replaceChildren(el('p', 'vacio', 'Descargando la copia…'));
+  try {
+    await descargarCopia(); copiaHecha = true;
+    const d = await api('GET', 'vista=desde-cero');
+    info.replaceChildren();
+    if (d.confirmadas.length) {
+      info.append(el('p', 'choque', `No se puede todavía: hay ${d.confirmadas.length} cita${d.confirmadas.length > 1 ? 's' : ''} confirmada${d.confirmadas.length > 1 ? 's' : ''} por venir (${d.confirmadas.slice(0, 5).join(', ')}${d.confirmadas.length > 5 ? '…' : ''}). Cancélalas primero en Citas.`));
+      return;
+    }
+    const g = el('div', 'dos'); g.style.lineHeight = '1.6';
+    const a = el('div'); a.append(el('b', null, 'Se borra'), el('br'), `${d.pacientes} pacientes`, el('br'), `${d.citas} citas`, el('br'), 'Sus eventos en Calendar', el('br'), 'Capturas y avisos de WhatsApp');
+    a.querySelector('b').style.color = 'var(--red)';
+    const m = el('div'); m.append(el('b', null, 'Se mantiene'), el('br'), 'Servicios y precios', el('br'), 'Horarios y días bloqueados', el('br'), 'Consultorio y textos', el('br'), 'WhatsApp y el registro');
+    m.querySelector('b').style.color = '#22573F';
+    g.append(a, m);
+    info.append(g, el('p', 'vacio', 'Ya se descargó una copia en Excel. Guárdala antes de seguir.'));
+    $('ceroForm').hidden = false;
+  } catch (e) { info.replaceChildren(el('p', 'choque', e.message)); }
+};
+$('ceroSi').onclick = async () => {
+  const b = $('ceroSi'); b.disabled = true;
+  try {
+    const d = await api('POST', { accion: 'paciente', op: 'desde-cero', confirmacion: $('ceroTexto').value, copia: copiaHecha });
+    aviso(`Listo: se borraron ${d.pacientes} pacientes y ${d.citas} citas.${d.calendario === false ? ' Algún evento de Google Calendar no se pudo quitar.' : ''}`, d.calendario === false ? 'err' : 'ok');
+    verPac('pacLista'); await buscarPacientes();
+  } catch (e) { aviso(e.message, 'err'); }
+  b.disabled = false;
+};
+
 // ---------- Pestañas ----------
 document.querySelectorAll('#tabs button').forEach((b) => {
   b.onclick = () => {
     document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    for (const t of ['citas', 'dias', 'serv', 'cons', 'wa']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    for (const t of ['citas', 'dias', 'serv', 'cons', 'wa', 'pac']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    if (b.dataset.tab === 'pac') { verPac('pacLista'); buscarPacientes().catch((e) => aviso(e.message, 'err')); }
     if (b.dataset.tab === 'serv') cargarServicios().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'citas') cargarCitas().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'cons') cargarConsultorio().catch((e) => aviso(e.message, 'err'));
