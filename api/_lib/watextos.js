@@ -34,7 +34,7 @@ const PLANTILLAS = {
   aviso: {
     base: 'recordatorio_aviso', titulo: 'Recordatorio de 12 h', cuando: 'Recordatorios sin botones (12 h antes)',
     etiquetas: ['nombre', 'servicio', 'fecha', 'lugar', 'codigo', 'indicaciones'],
-    texto: 'Hola, [nombre]. Te recordamos tu cita de *[servicio]*:\n[fecha]\n\nLugar: [lugar]\n\n*Indicaciones:* [indicaciones]\n\nTe esperamos.',
+    texto: 'Hola, [nombre]. Te recordamos tu cita de *[servicio]*:\n[fecha]\n\nLugar: [lugar]\n\n*Para tu cita*\n- Llega 15 minutos antes de tu hora.\n- Toma asiento, _te llamaremos por tu nombre._\n- Por favor, *NO TOQUES LA PUERTA.*\n- Al entrar, pon tu celular en *silencio.*\n\n*Según tu servicio:* [indicaciones]\n\nTe esperamos.',
     botones: [{ tipo: 'URL', texto: 'Ver indicaciones' }],
   },
 };
@@ -166,12 +166,14 @@ async function preparar(db) {
 }
 
 // Envía la versión aprobada de una plantilla. valores: { nombre, servicio, fecha, … }
+// o una función (textoAprobado) => valores, cuando lo que va en una etiqueta depende del texto aprobado.
 async function enviar(db, k, cel, valores, { token, respuestas } = {}) {
   let cfg = await leer(db);
   let p = cfg.plantillas[k];
   // Hay una versión en revisión: se pregunta a Meta si ya la aprobó (si falla, se sigue con la activa).
   if (p && p.nueva) { cfg = await sincronizar(db).catch(() => cfg); p = cfg.plantillas[k]; }
   if (!p || !p.activa) throw new Error(`el mensaje "${PLANTILLAS[k].titulo}" aún no está aprobado por Meta`);
+  if (typeof valores === 'function') valores = valores(p.activa.texto || '');
   const params = p.activa.orden.map((e) => valores[e]);
   return wa.enviarPlantilla(cel, p.activa, { params, token, respuestas });
 }

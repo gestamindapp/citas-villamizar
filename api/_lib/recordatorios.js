@@ -25,21 +25,23 @@ function relativo(inicioMs, ahora) {
   return `${dia === hoy ? 'hoy' : dia === agenda.sumarDias(hoy, 1) ? 'mañana' : 'el ' + cuandoTexto(inicioMs).split(',')[0]} a las ${hora}`;
 }
 
-// Indicaciones del servicio + texto general en un solo párrafo (Meta no acepta saltos de línea en un dato).
-function indicacionesEnLinea(info, consultorio, max = 450) {
+// Indicaciones del servicio (+ texto general si conGeneral) en un solo párrafo (Meta no acepta saltos de línea en un dato).
+// En el recordatorio de 12 h van solo las del servicio: el texto general está escrito fijo en el mensaje.
+function indicacionesEnLinea(info, consultorio, max = 450, { conGeneral = true } = {}) {
   const partes = [];
-  for (const i of [...(info.indicaciones || []), ...(consultorio.textoGeneral ? [{ texto: consultorio.textoGeneral }] : [])]) {
+  for (const i of [...(info.indicaciones || []), ...(conGeneral && consultorio.textoGeneral ? [{ texto: consultorio.textoGeneral }] : [])]) {
     const lineas = String(i.texto || '').split('\n').map((l) => l.replace(/^\s*[-•]\s*/, '').replace(/[*_]/g, '').trim()).filter(Boolean);
     partes.push(...lineas.map((l) => l.replace(/[.;:]$/, '')));
   }
-  let t = partes.join(' • ') || 'Revisa las indicaciones en el enlace de abajo';
+  let t = partes.join(' • ') || (conGeneral ? 'Revisa las indicaciones en el enlace de abajo' : 'No hay indicaciones adicionales');
   if (t.length > max) t = t.slice(0, max).replace(/\s+\S*$/, '') + '… (ver todo en el enlace)';
   return t;
 }
-// Completas y con formato, para mandarlas como mensaje libre.
-function indicacionesCompletas(info, consultorio) {
+// Completas y con formato, para mandarlas como mensaje libre (null si no hay nada que mandar).
+function indicacionesCompletas(info, consultorio, { conGeneral = true } = {}) {
   const bloques = (info.indicaciones || []).map((i) => `*${i.titulo}*\n${i.texto}`);
-  if (consultorio.textoGeneral) bloques.push(`*Para todas las citas*\n${consultorio.textoGeneral}`);
+  if (conGeneral && consultorio.textoGeneral) bloques.push(`*Para todas las citas*\n${consultorio.textoGeneral}`);
+  if (!bloques.length) return null;
   return `Indicaciones para tu cita de *${info.servicio}*:\n\n${bloques.join('\n\n')}`.slice(0, 4000);
 }
 async function ventanaAbierta(db, cel) {
@@ -107,12 +109,16 @@ async function enviarRecordatorios(db, req) {
         try {
           intentos++;
           const valores = valoresWa(c, info, consultorio, { fecha: datos.cuandoRelativo, indicaciones: indicacionesEnLinea(info, consultorio) });
+          // 12 h: si el texto aprobado ya trae escrito "Para tu cita", [indicaciones] lleva solo las del servicio (sin repetir el texto general).
+          const valores12 = (aprobado) => /para tu cita/i.test(aprobado)
+            ? { ...valores, indicaciones: indicacionesEnLinea(info, consultorio, 450, { conGeneral: false }) } : valores;
           const msj = envio.botones
             ? await watextos.enviar(db, 'recordatorio', info.celularWa, valores, { token: info.token, respuestas: ['confirmar', 'reprogramar', 'cancelar'].map((a) => `${a}.${d.id}.${firma(d.id, 'wa-' + a)}`) })
-            : await watextos.enviar(db, 'aviso', info.celularWa, valores, { token: info.token });
+            : await watextos.enviar(db, 'aviso', info.celularWa, valores12, { token: info.token });
           // Si la paciente escribió en las últimas 24 h, WhatsApp deja mandarle texto libre: van las indicaciones completas.
-          if (!envio.botones && await ventanaAbierta(db, info.celularWa)) {
-            await wa.enviarTexto(wa.numero(info.celularWa), indicacionesCompletas(info, consultorio)).catch((e) => res.errores.push(`${c.codigo} indicaciones: ${e.message}`));
+          const completas = !envio.botones && indicacionesCompletas(info, consultorio, { conGeneral: false });
+          if (completas && await ventanaAbierta(db, info.celularWa)) {
+            await wa.enviarTexto(wa.numero(info.celularWa), completas).catch((e) => res.errores.push(`${c.codigo} indicaciones: ${e.message}`));
           }
           await anotarMensaje(db, msj, d.id, 'recordatorio');
           enviado = true;
