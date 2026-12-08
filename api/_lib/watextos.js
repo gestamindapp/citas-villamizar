@@ -41,7 +41,7 @@ const PLANTILLAS = {
 
 // Respuestas libres (cambian al instante).
 const RESPUESTAS = {
-  gracias: { titulo: 'Gracias por confirmar', etiquetas: ['nombre', 'servicio', 'fecha', 'codigo'], texto: '¡Gracias, [nombre]! Te esperamos el [fecha].' },
+  gracias: { titulo: 'Gracias por confirmar', etiquetas: ['nombre', 'servicio', 'fecha', 'codigo', 'lugar', 'indicaciones'], texto: '¡Gracias, [nombre]! Te esperamos el [fecha].\n\nLugar: [lugar]\n\n*Para tu cita*\n[indicaciones]' },
   reprogramar: { titulo: 'Reprogramar: elegir nueva hora', etiquetas: ['nombre', 'servicio', 'fecha', 'codigo', 'abono'], texto: 'Claro, [nombre]. Elige otro día y hora para tu *[servicio]*. Tu abono pasa a la nueva cita.\n\nPuedes cambiarla *una sola vez*.' },
   reprogramarNo: { titulo: 'Reprogramar: ya no se puede', etiquetas: ['nombre', 'fecha', 'whatsapp', 'horas'], texto: 'Tu cita ya no se puede cambiar por aquí: solo se puede hasta [horas] horas antes y una sola vez. Escríbenos al *[whatsapp]* y te ayudamos.' },
   reprogramada: { titulo: 'Reprogramar: cita cambiada', etiquetas: ['nombre', 'servicio', 'fecha', 'codigo'], texto: 'Listo, [nombre]. Tu cita cambió a:\n\n*[fecha]*\n[servicio]\nCódigo: [código] (el mismo)' },

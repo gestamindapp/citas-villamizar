@@ -7,7 +7,7 @@
 const { admin, getDb } = require('./_lib/firebase');
 const wa = require('./_lib/whatsapp');
 const { leerConsultorio } = require('./_lib/consultorio');
-const { firma, firmaValida, cuandoTexto } = require('./_lib/confirmacion');
+const { firma, firmaValida, cuandoTexto, leerTodo } = require('./_lib/confirmacion');
 const { regla, cancelarPorPaciente } = require('./_lib/cancelar');
 const watextos = require('./_lib/watextos');
 const { puedeReprogramar } = require('./_lib/reprogramar');
@@ -71,6 +71,14 @@ async function mensaje(db, m, req, contactos = []) {
   return respuestaAutomatica(db, de);
 }
 
+// Texto general + indicaciones del servicio, en el mismo orden y con el mismo formato que el correo.
+function paraTuCita(info) {
+  const partes = [];
+  if (info.textoGeneral) partes.push(String(info.textoGeneral).trim());
+  for (const i of info.indicaciones || []) partes.push(`*${i.titulo}*\n${String(i.texto || '').trim()}`);
+  return partes.join('\n\n') || 'Revisa los detalles en tu correo de confirmación.';
+}
+
 // "confirmar.<citaId>.<firma>" → { a, id }
 function leerPayload(p) {
   const [a, id, f] = String(p).split('.');
@@ -98,7 +106,9 @@ async function responderBoton(db, de, { a, id }, req) {
     if (!(c.asistencia && c.asistencia.estado === 'confirmada')) {
       await ref.update({ asistencia: { estado: 'confirmada', en: admin.firestore.FieldValue.serverTimestamp(), via: 'whatsapp' } });
     }
-    return wa.enviarTexto(de, await texto('gracias'));
+    // Mismo bloque "Para tu cita" del correo: texto general del consultorio + indicaciones del servicio.
+    const { info } = await leerTodo(db, id);
+    return wa.enviarTexto(de, await texto('gracias', { lugar: info.lugar || consultorio.nombre || '', indicaciones: paraTuCita(info) }));
   }
 
   if (a === 'reprogramar') {
