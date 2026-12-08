@@ -112,9 +112,18 @@ async function enviarRecordatorios(db, req) {
           // 12 h: si el texto aprobado ya trae escrito "Para tu cita", [indicaciones] lleva solo las del servicio (sin repetir el texto general).
           const valores12 = (aprobado) => /para tu cita/i.test(aprobado)
             ? { ...valores, indicaciones: indicacionesEnLinea(info, consultorio, 450, { conGeneral: false }) } : valores;
+          // Servicio sin indicaciones propias: versión sin la línea "Según tu servicio" (si Meta aún no la aprueba, la normal).
+          const sinIndicaciones = !(info.indicaciones || []).some((i) => String(i.texto || '').trim());
+          const aviso12 = async () => {
+            if (sinIndicaciones) {
+              try { return await watextos.enviar(db, 'avisoSimple', info.celularWa, valores, { token: info.token }); }
+              catch (e) { if (!e.sinAprobar) throw e; }
+            }
+            return watextos.enviar(db, 'aviso', info.celularWa, valores12, { token: info.token });
+          };
           const msj = envio.botones
             ? await watextos.enviar(db, 'recordatorio', info.celularWa, valores, { token: info.token, respuestas: ['confirmar', 'reprogramar', 'cancelar'].map((a) => `${a}.${d.id}.${firma(d.id, 'wa-' + a)}`) })
-            : await watextos.enviar(db, 'aviso', info.celularWa, valores12, { token: info.token });
+            : await aviso12();
           // Si la paciente escribió en las últimas 24 h, WhatsApp deja mandarle texto libre: van las indicaciones completas.
           const completas = !envio.botones && indicacionesCompletas(info, consultorio, { conGeneral: false });
           if (completas && await ventanaAbierta(db, info.celularWa)) {

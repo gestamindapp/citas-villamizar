@@ -37,6 +37,14 @@ const PLANTILLAS = {
     texto: 'Hola, [nombre]. Te recordamos tu cita de *[servicio]*:\n[fecha]\n\nLugar: [lugar]\n\n*Para tu cita*\n- Llega 15 minutos antes de tu hora.\n- Toma asiento, _te llamaremos por tu nombre._\n- Por favor, *NO TOQUES LA PUERTA.*\n- Al entrar, pon tu celular en *silencio.*\n\n*Según tu servicio:* [indicaciones]\n\nTe esperamos.',
     botones: [{ tipo: 'URL', texto: 'Ver indicaciones' }],
   },
+  // Igual al de 12 h, pero sin [indicaciones]: para servicios sin indicaciones propias (Meta no acepta etiquetas vacías).
+  // Opcional: mientras no esté aprobado se usa el de 12 h normal.
+  avisoSimple: {
+    base: 'recordatorio_aviso_simple', titulo: 'Recordatorio de 12 h (servicio sin indicaciones)', cuando: 'Recordatorios sin botones (12 h antes), cuando el servicio no tiene indicaciones propias',
+    etiquetas: ['nombre', 'servicio', 'fecha', 'lugar', 'codigo'], opcional: true,
+    texto: 'Hola, [nombre]. Te recordamos tu cita de *[servicio]*:\n[fecha]\n\nLugar: [lugar]\n\n*Para tu cita*\n- Llega 15 minutos antes de tu hora.\n- Toma asiento, _te llamaremos por tu nombre._\n- Por favor, *NO TOQUES LA PUERTA.*\n- Al entrar, pon tu celular en *silencio.*\n\nTe esperamos.',
+    botones: [{ tipo: 'URL', texto: 'Ver indicaciones' }],
+  },
 };
 
 // Respuestas libres (cambian al instante).
@@ -172,7 +180,7 @@ async function enviar(db, k, cel, valores, { token, respuestas } = {}) {
   let p = cfg.plantillas[k];
   // Hay una versión en revisión: se pregunta a Meta si ya la aprobó (si falla, se sigue con la activa).
   if (p && p.nueva) { cfg = await sincronizar(db).catch(() => cfg); p = cfg.plantillas[k]; }
-  if (!p || !p.activa) throw new Error(`el mensaje "${PLANTILLAS[k].titulo}" aún no está aprobado por Meta`);
+  if (!p || !p.activa) throw Object.assign(new Error(`el mensaje "${PLANTILLAS[k].titulo}" aún no está aprobado por Meta`), { sinAprobar: true });
   if (typeof valores === 'function') valores = valores(p.activa.texto || '');
   const params = p.activa.orden.map((e) => valores[e]);
   return wa.enviarPlantilla(cel, p.activa, { params, token, respuestas });
@@ -181,7 +189,7 @@ async function enviar(db, k, cel, valores, { token, respuestas } = {}) {
 // ¿Están aprobados todos los mensajes automáticos?
 async function todasAprobadas(db) {
   const cfg = await sincronizar(db);
-  return Object.keys(PLANTILLAS).every((k) => cfg.plantillas[k] && cfg.plantillas[k].activa);
+  return Object.keys(PLANTILLAS).every((k) => PLANTILLAS[k].opcional || (cfg.plantillas[k] && cfg.plantillas[k].activa));
 }
 
 // Para el panel: cada texto con su estado.
