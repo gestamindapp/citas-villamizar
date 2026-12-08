@@ -186,6 +186,15 @@ async function enviar(db, k, cel, valores, { token, respuestas } = {}) {
   return wa.enviarPlantilla(cel, p.activa, { params, token, respuestas });
 }
 
+// Prueba desde el panel: manda la versión aprobada con datos de ejemplo (nombre "Prueba", código PRUEBA).
+// extra: { lugar, respuestas } (respuestas = payloads firmados de los botones, ver api/panel.js).
+async function probar(db, k, cel, { lugar, respuestas } = {}) {
+  if (!PLANTILLAS[k]) throw new Error('Mensaje no reconocido.');
+  const valores = { ...ETIQUETAS, nombre: 'Prueba', codigo: 'PRUEBA', fecha: 'mañana a las 9:30 a. m.', lugar: lugar || ETIQUETAS.lugar, indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores (ejemplo)' };
+  if (k === 'confirmacion') valores.fecha = ETIQUETAS.fecha;
+  return enviar(db, k, cel, valores, { token: 'prueba', respuestas: k === 'recordatorio' ? respuestas : [] });
+}
+
 // ¿Están aprobados todos los mensajes automáticos?
 async function todasAprobadas(db) {
   const cfg = await sincronizar(db);
@@ -224,4 +233,4 @@ async function respuesta(db, k, valores) {
   return llenar(textoRespuesta(await leer(db), k), valores);
 }
 
-module.exports = { PLANTILLAS, RESPUESTAS, revisar, llenar, definicion, leer, nuevaVersion, sincronizar, preparar, enviar, todasAprobadas, vistaPanel, guardarRespuesta, respuesta, sinDoblePunto };
+module.exports = { PLANTILLAS, RESPUESTAS, ETIQUETAS, probar, revisar, llenar, definicion, leer, nuevaVersion, sincronizar, preparar, enviar, todasAprobadas, vistaPanel, guardarRespuesta, respuesta, sinDoblePunto };

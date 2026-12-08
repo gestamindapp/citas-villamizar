@@ -378,6 +378,12 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
           <button type="button" class="btn2" id="weCerrar" style="flex:1">Cerrar</button>
         </div>
         <p class="vacio" id="weNota" style="font-size:13px;margin-top:8px"></p>
+        <div id="wePrueba" style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+          <label class="campo" for="weCel">Probar en mi celular</label>
+          <input id="weCel" type="tel" inputmode="numeric" maxlength="11" placeholder="9__ ___ ___" autocomplete="tel">
+          <p style="margin:8px 0 0"><button type="button" class="btn2" id="weProbar" style="width:100%">📲 Enviarme una prueba</button></p>
+          <p class="vacio" style="font-size:13px;margin-top:6px">Llega la versión aprobada, con datos de ejemplo. Sus botones responden de verdad pero no tocan ninguna cita. Costo: S/ 0.10.</p>
+        </div>
       </section>
     </div>
 
@@ -1087,6 +1093,8 @@ function abrirEditor(x, plantilla) {
   $('weBotones').textContent = plantilla ? `Botones (fijos): ${x.botones.join(' · ')}` : '';
   $('weGuardar').textContent = plantilla ? 'Guardar y enviar a Meta' : 'Guardar';
   $('weOriginal').hidden = plantilla;
+  $('wePrueba').hidden = !plantilla;
+  try { $('weCel').value = localStorage.getItem('waPruebaCel') || ''; } catch (e) {}
   $('weNota').textContent = plantilla ? 'Meta lo revisa en minutos u horas. Mientras tanto las pacientes siguen recibiendo la versión anterior.' : 'El cambio se aplica de inmediato.';
   previaWa();
   $('waEditor').scrollIntoView({ behavior: 'smooth' });
@@ -1111,6 +1119,17 @@ $('weGuardar').onclick = async () => {
     await cargarWhatsapp();
   } catch (e) { aviso(e.message, 'err'); }
   $('weGuardar').disabled = false;
+};
+$('weProbar').onclick = async () => {
+  if (!waEdit) return;
+  const celular = $('weCel').value.replace(/\D/g, '');
+  try { localStorage.setItem('waPruebaCel', celular); } catch (e) {}
+  $('weProbar').disabled = true;
+  try {
+    await api('POST', { accion: 'whatsapp', op: 'probar', clave: waEdit.clave, celular });
+    aviso('Prueba enviada. Revisa tu WhatsApp.', 'ok');
+  } catch (e) { aviso(e.message, 'err'); }
+  $('weProbar').disabled = false;
 };
 $('waPreparar').onclick = async () => {
   $('waPreparar').disabled = true;

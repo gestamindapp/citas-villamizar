@@ -25,7 +25,7 @@ const { cargarOcupados } = require('./_lib/ocupacion');
 const cal = require('./_lib/calendario');
 const { leerConsultorio, validarConsultorio } = require('./_lib/consultorio');
 const { edadEn } = require('./_lib/paciente');
-const { alConfirmar, alPagoRecibido, alCancelar } = require('./_lib/confirmacion');
+const { alConfirmar, alPagoRecibido, alCancelar, firma } = require('./_lib/confirmacion');
 const wa = require('./_lib/whatsapp');
 const watextos = require('./_lib/watextos');
 const pacientes = require('./_lib/pacientes');
@@ -329,6 +329,17 @@ module.exports = async (req, res) => {
           } else await watextos.guardarRespuesta(db, k, body.texto);
         } catch (e) { return res.status(400).json({ ok: false, error: e.message }); }
         return res.status(200).json({ ok: true, ...(await watextos.vistaPanel(db)) });
+      }
+      if (body.op === 'probar') {
+        // Mensaje de prueba con datos de ejemplo. Sus botones responden de verdad pero no tocan ninguna cita (id "prueba").
+        const cel = wa.numero(body.celular);
+        if (!cel) return res.status(400).json({ ok: false, error: 'Escribe un celular válido (9 dígitos, empieza con 9).' });
+        const consultorio = await leerConsultorio(db);
+        const lugar = consultorio.direccion ? consultorio.direccion + (consultorio.referencia ? ` (${consultorio.referencia})` : '') : consultorio.nombre;
+        const respuestas = ['confirmar', 'reprogramar', 'cancelar'].map((a) => `${a}.prueba.${firma('prueba', 'wa-' + a)}`);
+        try { await watextos.probar(db, String(body.clave || ''), cel, { lugar, respuestas }); }
+        catch (e) { return res.status(400).json({ ok: false, error: e.message }); }
+        return res.status(200).json({ ok: true });
       }
       if (body.op === 'activar' || body.op === 'desactivar') {
         if (body.op === 'activar' && !(await watextos.todasAprobadas(db))) return res.status(409).json({ ok: false, error: 'Meta todavía no aprueba todos los mensajes automáticos.' });

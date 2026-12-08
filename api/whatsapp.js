@@ -88,6 +88,7 @@ function leerPayload(p) {
 const boton = (a, id, titulo) => ({ id: `${a}.${id}.${firma(id, 'wa-' + a)}`, titulo });
 
 async function responderBoton(db, de, { a, id }, req) {
+  if (id === 'prueba') return responderPrueba(db, de, a);
   const ref = db.doc(`citas/${id}`);
   const snap = await ref.get();
   const consultorio = await leerConsultorio(db);
@@ -131,6 +132,23 @@ async function responderBoton(db, de, { a, id }, req) {
   const r = await cancelarPorPaciente(db, ref, { via: 'whatsapp', req });
   if (!r.ok) return wa.enviarTexto(de, `No se pudo cancelar la cita. Escríbenos al ${whatsapp}.`);
   return wa.enviarTexto(de, r.aFavor ? await texto('canceladaConFavor', { abono: r.aFavor }) : await texto('cancelada'));
+}
+
+// Botones de un mensaje de prueba (Panel › WhatsApp › "Enviarme una prueba"): mismas respuestas, sin tocar ninguna cita.
+async function responderPrueba(db, de, a) {
+  const consultorio = await leerConsultorio(db);
+  const whatsapp = String(consultorio.whatsapp || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+  const lugar = consultorio.direccion ? consultorio.direccion + (consultorio.referencia ? ` (${consultorio.referencia})` : '') : consultorio.nombre || '';
+  const valores = { nombre: 'Prueba', servicio: 'Ecografía morfológica 5D', fecha: 'jueves 10 de diciembre, 9:30 a. m.', codigo: 'PRUEBA', whatsapp, lugar, abono: '105' };
+  const texto = async (k, extra) => (await watextos.respuesta(db, k, { ...valores, ...extra })) + '\n\n_(prueba)_';
+  if (a === 'confirmar') {
+    const indicaciones = paraTuCita({ textoGeneral: consultorio.textoGeneral, indicaciones: [{ titulo: 'Ecografía morfológica 5D (ejemplo)', texto: '- Ven con la vejiga llena.\n- Trae tus ecografías anteriores.' }] });
+    return wa.enviarTexto(de, await texto('gracias', { indicaciones }));
+  }
+  if (a === 'reprogramar') return wa.enviarEnlace(de, await texto('reprogramar'), 'Elegir nueva hora', wa.base());
+  if (a === 'cancelar') return wa.enviarBotones(de, await texto('cancelarConFavor'), [boton('si', 'prueba', 'Sí, cancelar'), boton('no', 'prueba', 'No, mantener cita')]);
+  if (a === 'no') return wa.enviarTexto(de, await texto('mantener'));
+  return wa.enviarTexto(de, await texto('canceladaConFavor'));
 }
 
 // Si la paciente escribe algo: se le indica el WhatsApp del consultorio (una vez cada 12 h por número).
