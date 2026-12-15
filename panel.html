@@ -151,6 +151,15 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .gfCat{font:700 13px Mulish,sans-serif;color:var(--soft);margin:12px 0 4px}
 .gfItem{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:14px;cursor:pointer}
 .gfItem input{width:20px;height:20px;flex-shrink:0;accent-color:var(--blue-deep);margin:0}
+.imgActual{width:96px;height:96px;flex-shrink:0;border-radius:14px;overflow:hidden;background:var(--mist);display:flex;align-items:center;justify-content:center;font:600 28px Poppins,sans-serif;color:var(--blue-deep)}
+.imgActual.redondo{border-radius:50%}
+.imgActual img{width:100%;height:100%;object-fit:cover;display:block}
+.recorte{position:relative;width:100%;touch-action:none;user-select:none;border-radius:10px;overflow:hidden;background:#222;line-height:0}
+.recorte img{width:100%;display:block;pointer-events:none}
+.recorte .caja{position:absolute;border:3px solid #fff;border-radius:8px;box-shadow:0 0 0 2000px rgba(20,30,35,.5);cursor:move}
+.prev{background:var(--mist)}
+.prev.cuad{width:56px;height:56px;border-radius:12px}
+.prev.redondo{width:52px;height:52px;border-radius:50%}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -337,6 +346,33 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
           </div>
           <p style="margin:16px 0 0"><button type="button" class="btn" id="fGuardar">Guardar cambios</button></p>
         </section>
+        <section class="card" id="fiCaja">
+          <p class="titulo">Imagen del servicio</p>
+          <div style="display:flex;gap:14px;align-items:center">
+            <div class="imgActual cuad" id="fiActual"></div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+              <button type="button" class="btn" id="fiCambiar">Cambiar imagen</button>
+              <button type="button" class="peligro" id="fiQuitar">Quitar imagen</button>
+            </div>
+          </div>
+          <input type="file" id="fiArchivo" accept="image/*" hidden>
+          <p class="ayuda" style="margin-top:10px">Elige una foto del celular o la computadora (también una captura). Usa fotos claras y con poca letra: en el celular se ven pequeñas.</p>
+          <div id="fiEditor" hidden>
+            <p style="margin:10px 0 6px;font-weight:700">Arrastra el recuadro para elegir qué parte se ve</p>
+            <div class="recorte" id="fiRecorte"><img id="fiImg" alt=""><div class="caja"></div></div>
+            <label class="campo" for="fiZoom" style="margin-top:10px">Tamaño del recuadro</label>
+            <input type="range" id="fiZoom" min="30" max="100" value="100" style="padding:0;border:0">
+            <p style="margin:12px 0 6px;font-weight:700">Así la verá la paciente</p>
+            <div style="display:flex;gap:14px;align-items:center">
+              <canvas class="prev cuad" id="fiPrevA" width="112" height="112"></canvas>
+              <canvas class="prev redondo" id="fiPrevB" width="104" height="104"></canvas>
+            </div>
+            <div class="acciones" style="margin-top:12px">
+              <button type="button" class="si" id="fiGuardar">Guardar imagen</button>
+              <button type="button" class="no" id="fiCancelar" style="color:var(--soft)">Cancelar</button>
+            </div>
+          </div>
+        </section>
         <section class="card">
           <p class="titulo">Indicaciones</p>
           <p class="vacio" style="font-size:13px;margin-top:-6px">Las ve la paciente al elegir el servicio, al confirmar su cita y en su correo.</p>
@@ -373,6 +409,34 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
           <button type="button" class="peligro" id="cfBorrar" style="margin-top:12px">Borrar categoría</button>
           <p class="ayuda">Solo se puede borrar cuando ya no tiene servicios.</p>
         </section>
+        <section class="card" id="ciCaja">
+          <p class="titulo">Imagen de la categoría</p>
+          <div style="display:flex;gap:14px;align-items:center">
+            <div class="imgActual redondo" id="ciActual"></div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+              <button type="button" class="btn" id="ciCambiar">Cambiar imagen</button>
+              <button type="button" class="peligro" id="ciQuitar">Quitar imagen</button>
+            </div>
+          </div>
+          <input type="file" id="ciArchivo" accept="image/*" hidden>
+          <p class="ayuda" style="margin-top:10px">Elige una foto del celular o la computadora (también una captura). Usa fotos claras y con poca letra: en el celular se ven pequeñas.</p>
+          <div id="ciEditor" hidden>
+            <p style="margin:10px 0 6px;font-weight:700">Arrastra el recuadro para elegir qué parte se ve</p>
+            <div class="recorte" id="ciRecorte"><img id="ciImg" alt=""><div class="caja"></div></div>
+            <label class="campo" for="ciZoom" style="margin-top:10px">Tamaño del recuadro</label>
+            <input type="range" id="ciZoom" min="30" max="100" value="100" style="padding:0;border:0">
+            <p style="margin:12px 0 6px;font-weight:700">Así la verá la paciente</p>
+            <div style="display:flex;gap:14px;align-items:center">
+              <canvas class="prev cuad" id="ciPrevA" width="112" height="112"></canvas>
+              <canvas class="prev redondo" id="ciPrevB" width="104" height="104"></canvas>
+            </div>
+            <div class="acciones" style="margin-top:12px">
+              <button type="button" class="si" id="ciGuardar">Guardar imagen</button>
+              <button type="button" class="no" id="ciCancelar" style="color:var(--soft)">Cancelar</button>
+            </div>
+          </div>
+        </section>
+
       </div>
 
       <div id="sv-grp" hidden>
@@ -1357,6 +1421,7 @@ function abrirServicio(id) {
   $('fPausar').textContent = s.activo ? 'Pausar (ocultar a las pacientes)' : 'Activar (mostrar a las pacientes)';
   $('indLista').replaceChildren(...s.indicaciones.map(itemIndicacion));
   if (!s.indicaciones.length) $('indLista').append(el('p', 'vacio', 'Este servicio aún no tiene indicaciones.'));
+  imgServicio.pintar();
   verSv('sv-ficha');
 }
 function pintarCasillas() { $('fSugBox').hidden = !$('fSin').checked; $('fSemBox').hidden = !$('fGest').checked; }
@@ -1447,6 +1512,8 @@ function abrirCategoria(id) {
   $('cfDesc').value = cfActual ? cfActual.descripcion : '';
   $('cfCorto').value = cfActual ? cfActual.corto : '';
   $('cfBorrar').hidden = !cfActual;
+  $('ciCaja').hidden = !cfActual; // la imagen se pone después de crear la categoría
+  if (cfActual) imgCategoria.pintar();
   verSv('sv-cat');
 }
 $('catNueva').onclick = () => abrirCategoria(null);
@@ -1454,8 +1521,10 @@ $('cfGuardar').onclick = async () => {
   $('cfGuardar').disabled = true;
   try {
     const r = await api('POST', { accion: 'catalogo', op: 'guardar-categoria', id: cfActual ? cfActual.id : null, nombre: $('cfNombre').value, descripcion: $('cfDesc').value, corto: $('cfCorto').value || $('cfNombre').value });
-    aviso(cfActual ? 'Categoría guardada.' : 'Categoría creada. Ahora agrégale servicios (o mueve servicios a ella desde su ficha).', 'ok');
-    await cargarServicios(); verSv('sv-inicio'); $('svCat').value = r.id; pintarFilas();
+    const nueva = !cfActual;
+    await cargarServicios();
+    if (nueva) { abrirCategoria(r.id); aviso('Categoría creada. Si quieres, ponle una imagen aquí abajo. Luego agrégale servicios (o mueve servicios a ella desde su ficha).', 'ok'); }
+    else { verSv('sv-inicio'); $('svCat').value = r.id; pintarFilas(); aviso('Categoría guardada.', 'ok'); }
   } catch (e) { aviso(e.message, 'err'); }
   $('cfGuardar').disabled = false;
 };
@@ -1503,6 +1572,75 @@ $('gfBorrar').onclick = async () => {
   try { await api('POST', { accion: 'catalogo', op: 'borrar-grupo', id: gfActual.id }); aviso('Grupo borrado.', 'ok'); await cargarServicios(); verSv('sv-inicio'); }
   catch (e) { aviso(e.message, 'err'); }
 };
+
+
+// ----- Imagen de un servicio o de una categoría: elegir foto, recortar en cuadrado y guardar -----
+function editorImagen(pre, destino) { // destino() → { tipo:'servicio'|'categoria', id, nombre, imagen }
+  const img = $(pre + 'Img'), marco = $(pre + 'Recorte'), caja = marco.querySelector('.caja');
+  let foto = null, cx = 0.5, cy = 0.5, lado = 1; // centro (0–1) y lado del recuadro (fracción del lado menor)
+  const pintarActual = () => {
+    const d = destino(); const a = $(pre + 'Actual');
+    if (d && d.imagen) { const i = el('img'); i.src = d.imagen; i.alt = ''; a.replaceChildren(i); } else a.replaceChildren(document.createTextNode(d && d.nombre ? d.nombre[0] : '?'));
+    $(pre + 'Quitar').hidden = !(d && d.imagen);
+  };
+  const recorteNatural = () => { // en píxeles de la foto original
+    const W = foto.naturalWidth, H = foto.naturalHeight, l = Math.min(W, H) * lado;
+    const x = Math.max(0, Math.min(W - l, cx * W - l / 2)), y = Math.max(0, Math.min(H - l, cy * H - l / 2));
+    return { x, y, l };
+  };
+  const dibujar = (cv, px) => { const r = recorteNatural(); cv.width = cv.height = px; cv.getContext('2d').drawImage(foto, r.x, r.y, r.l, r.l, 0, 0, px, px); };
+  const pintarCaja = () => {
+    if (!foto) return;
+    const r = recorteNatural(), k = img.clientWidth / foto.naturalWidth;
+    Object.assign(caja.style, { left: r.x * k + 'px', top: r.y * k + 'px', width: r.l * k + 'px', height: r.l * k + 'px' });
+    dibujar($(pre + 'PrevA'), 112); dibujar($(pre + 'PrevB'), 104);
+  };
+  let arrastre = null;
+  caja.onpointerdown = (e) => { arrastre = { x: e.clientX, y: e.clientY, cx, cy }; caja.setPointerCapture(e.pointerId); e.preventDefault(); };
+  caja.onpointermove = (e) => {
+    if (!arrastre) return;
+    cx = arrastre.cx + (e.clientX - arrastre.x) / img.clientWidth; cy = arrastre.cy + (e.clientY - arrastre.y) / img.clientHeight;
+    const r = recorteNatural(); cx = (r.x + r.l / 2) / foto.naturalWidth; cy = (r.y + r.l / 2) / foto.naturalHeight; // no sale de la foto
+    pintarCaja();
+  };
+  caja.onpointerup = caja.onpointercancel = () => { arrastre = null; };
+  $(pre + 'Zoom').oninput = () => { lado = Number($(pre + 'Zoom').value) / 100; pintarCaja(); };
+  window.addEventListener('resize', pintarCaja);
+  $(pre + 'Cambiar').onclick = () => $(pre + 'Archivo').click();
+  $(pre + 'Archivo').onchange = () => {
+    const f = $(pre + 'Archivo').files[0]; $(pre + 'Archivo').value = '';
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const im = new Image();
+    im.onload = () => { foto = im; img.src = url; cx = cy = 0.5; lado = 1; $(pre + 'Zoom').value = 100; $(pre + 'Editor').hidden = false; img.onload = pintarCaja; if (img.complete) pintarCaja(); $(pre + 'Editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    im.onerror = () => aviso('No se pudo abrir esa imagen. Prueba con otra foto (JPG o PNG).', 'err');
+    im.src = url;
+  };
+  $(pre + 'Cancelar').onclick = () => { $(pre + 'Editor').hidden = true; foto = null; };
+  const enviar = async (data, boton) => {
+    const d = destino();
+    boton.disabled = true;
+    try {
+      await api('POST', { accion: 'catalogo', op: 'imagen', tipo: d.tipo, id: d.id, data });
+      aviso(data ? 'Imagen guardada. Tus pacientes la verán en 1 minuto.' : 'Imagen quitada.', 'ok');
+      $(pre + 'Editor').hidden = true; foto = null;
+      await cargarServicios();
+      if (d.tipo === 'servicio') abrirServicio(d.id); else abrirCategoria(d.id);
+    } catch (e) { aviso(e.message, 'err'); }
+    boton.disabled = false;
+  };
+  $(pre + 'Guardar').onclick = () => {
+    if (!foto) return;
+    const cv = document.createElement('canvas'); dibujar(cv, 480);
+    let data = cv.toDataURL('image/jpeg', 0.85);
+    if (data.length > 380000) data = cv.toDataURL('image/jpeg', 0.7);
+    enviar(data, $(pre + 'Guardar'));
+  };
+  $(pre + 'Quitar').onclick = () => { if (confirm('¿Quitar la imagen? Se verá la inicial en un cuadro azul.')) enviar(null, $(pre + 'Quitar')); };
+  return { pintar: () => { $(pre + 'Editor').hidden = true; foto = null; pintarActual(); } };
+}
+const imgServicio = editorImagen('fi', () => svActual && { tipo: 'servicio', id: svActual.id, nombre: svActual.nombre, imagen: svActual.imagen });
+const imgCategoria = editorImagen('ci', () => cfActual && { tipo: 'categoria', id: cfActual.id, nombre: cfActual.nombre, imagen: cfActual.imagen });
 
 async function cargarServicios() {
   const d = await api('GET', 'vista=servicios');

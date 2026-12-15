@@ -1,6 +1,7 @@
 // Catálogo editable desde el panel: categorías, servicios (cada uno con o sin consulta, como en Acuity) y grupos.
 //   categorias/{id}  nombre, descripcion (línea corta), corto (/c/<palabra>), imagen, orden
 //   servicios/{id}   + categoria (id de la categoría), sinConsulta, sugerir (id del servicio con consulta), orden dentro de su categoría
+//   imagenes/{id}    data (data:image/…), de — fotos subidas desde el panel; se ven en /api/servicios?img=<id>
 //   grupos/{id}      nombre, corto (/g/<palabra>), servicios [ids], orden — p. ej. "Paquetes", con servicios de varias categorías
 // El campo antiguo servicios.consulta (el cuadrito "Agregar consulta") se deja tal cual solo para las citas ya tomadas con consulta;
 // la web ya no lo ofrece.
@@ -190,6 +191,11 @@ async function accion(db, b) {
   const serv = (id) => { const s = t.servicios.find((x) => x.id === id); if (!s) throw new Aviso('Ese servicio no existe.', 404); return s; };
   const deCat = (cat) => t.servicios.filter((s) => s.categoria === cat).sort(porOrden).map((s) => s.id);
   const lote = db.batch();
+  // Borra la foto subida de x (si la tenía y nadie más la usa, p. ej. una copia hecha con Duplicar).
+  const soltarImagen = (x) => {
+    const m = /[?&]img=([\w-]+)/.exec(x.imagen || '');
+    if (m && ![...t.servicios, ...t.categorias].some((o) => o !== x && o.imagen === x.imagen)) lote.delete(db.doc(`imagenes/${m[1]}`));
+  };
 
   switch (b.op) {
     case 'guardar-servicio': {
@@ -238,6 +244,7 @@ async function accion(db, b) {
       const citas = await db.collection('citas').where('servicioId', '==', s.id).limit(1).get();
       if (!citas.empty) throw new Aviso('Este servicio ya tiene citas, así que no se puede borrar. Puedes pausarlo: deja de verse y las citas quedan como están.', 409);
       lote.delete(db.doc(`servicios/${s.id}`));
+      soltarImagen(s);
       for (const g of t.grupos) if ((g.servicios || []).includes(s.id)) lote.update(db.doc(`grupos/${g.id}`), { servicios: g.servicios.filter((x) => x !== s.id) });
       for (const o of t.servicios) if (o.sugerir === s.id) lote.update(db.doc(`servicios/${o.id}`), { sugerir: null });
       numerar(lote, db, deCat(s.categoria).filter((x) => x !== s.id));
@@ -279,6 +286,7 @@ async function accion(db, b) {
       if (!c) throw new Aviso('Esa categoría no existe.', 404);
       if (t.servicios.some((s) => s.categoria === c.id)) throw new Aviso('Esta categoría todavía tiene servicios. Muévelos a otra categoría (o bórralos) antes de borrarla.', 409);
       lote.delete(db.doc(`categorias/${c.id}`));
+      soltarImagen(c);
       numerar(lote, db, t.categorias.filter((x) => x.id !== c.id).map((x) => x.id), 'categorias');
       await lote.commit();
       return {};
@@ -304,6 +312,24 @@ async function accion(db, b) {
       if (!g) throw new Aviso('Ese grupo no existe.', 404);
       await db.doc(`grupos/${g.id}`).delete();
       return {};
+    }
+    case 'imagen': { // foto de un servicio o de una categoría (cuadrada, ya recortada y achicada en el panel)
+      const col = b.tipo === 'categoria' ? 'categorias' : 'servicios';
+      const lista = col === 'categorias' ? t.categorias : t.servicios;
+      const x = lista.find((y) => y.id === b.id);
+      if (!x) throw new Aviso('No se encontró a quién poner la imagen.', 404);
+      let imagen = null;
+      if (b.data != null) {
+        if (typeof b.data !== 'string' || !/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(b.data)) throw new Aviso('Esa imagen no se pudo leer. Prueba con otra foto.');
+        if (b.data.length > 400000) throw new Aviso('La imagen es muy pesada. Prueba con otra foto.');
+        const idImg = `${col === 'categorias' ? 'cat' : 'srv'}-${x.id}-${Date.now().toString(36)}`;
+        lote.set(db.doc(`imagenes/${idImg}`), { data: b.data, de: `${col}/${x.id}`, creadoEn: ts() });
+        imagen = `/api/servicios?img=${idImg}`;
+      }
+      soltarImagen(x);
+      lote.update(db.doc(`${col}/${x.id}`), { imagen, actualizadoEn: ts() });
+      await lote.commit();
+      return { imagen };
     }
     default:
       throw new Aviso('Acción no reconocida.');

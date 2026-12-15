@@ -1,6 +1,7 @@
 // GET /api/servicios — catálogo público de servicios activos (sin datos internos).
 // GET /api/servicios?corto=<palabra> — enlace corto /s/<palabra> (vercel.json) con vista previa para WhatsApp.
 // GET /api/servicios?cat=<palabra> · ?grupo=<palabra> — enlaces /c/<palabra> (categoría) y /g/<palabra> (grupo de servicios).
+// GET /api/servicios?img=<id> — foto de un servicio o categoría subida desde el panel.
 // GET /api/servicios?logo=1 — logo del consultorio como imagen (vista previa de los enlaces).
 const { getDb } = require('./_lib/firebase');
 const { leerConsultorio, publico } = require('./_lib/consultorio');
@@ -43,6 +44,16 @@ ${img ? `<meta property="og:image" content="${esc(img)}">\n<meta property="og:im
 </head><body style="font:16px Arial,sans-serif;padding:24px"><a href="${esc(destino)}">Abrir la reserva</a></body></html>`);
 }
 
+// Foto subida desde el panel (servicio o categoría). Cada foto nueva tiene otro id, así que se guarda mucho tiempo.
+async function imagen(db, id, res) {
+  const snap = /^[\w-]{3,120}$/.test(id) ? await db.doc(`imagenes/${id}`).get() : null;
+  const m = snap && snap.exists ? /^data:(image\/\w+);base64,(.+)$/.exec(snap.data().data || '') : null;
+  if (!m) return res.status(404).send('Sin imagen');
+  res.setHeader('content-type', m[1]);
+  res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+  return res.status(200).send(Buffer.from(m[2], 'base64'));
+}
+
 // /s/<palabra> → /?servicio=<id>
 async function enlaceCorto(db, palabra, res) {
   await catalogo.asegurar(db);
@@ -64,6 +75,7 @@ module.exports = async (req, res) => {
   try {
     const db = getDb();
     if (req.query && req.query.logo) return await logo(db, res);
+    if (req.query && req.query.img) return await imagen(db, String(req.query.img), res);
     if (req.query && req.query.corto) return await enlaceCorto(db, String(req.query.corto), res);
     if (req.query && req.query.cat) return await enlaceLista(db, 'c', String(req.query.cat), res);
     if (req.query && req.query.grupo) return await enlaceLista(db, 'g', String(req.query.grupo), res);
