@@ -40,7 +40,7 @@ const limpio = (v, max = 300) => String(v == null ? '' : v).replace(/[\r\n\t]+/g
 async function enviarPlantilla(cel, v, { params = [], token, respuestas = [] } = {}) {
   const to = numero(cel);
   if (!to) throw new Error('El celular no es válido para WhatsApp.');
-  const components = [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: limpio(t, 900) })) }];
+  const components = params.length ? [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: limpio(t, 900) })) }] : [];
   let rapida = 0;
   (v.botones || []).forEach((b, i) => {
     if (b.tipo === 'URL' && token && !b.fija) components.push({ type: 'button', sub_type: 'url', index: String(i), parameters: [{ type: 'text', text: token }] });
@@ -71,6 +71,21 @@ const enviarEnlace = (to, texto, titulo, url) => mensaje(to, {
   interactive: { type: 'cta_url', body: { text: texto }, action: { name: 'cta_url', parameters: { display_text: titulo.slice(0, 20), url } } },
 });
 
+// Foto, audio o documento que mandó la paciente (Bandeja de mensajes). Meta da un enlace que dura minutos
+// y pide la clave para abrirlo. Devuelve { mime, nombre?, datos (base64) } o { error }.
+const MAX_MEDIA = 3 * 1024 * 1024; // Vercel no devuelve respuestas de más de ~4,5 MB
+async function descargarMedia(id) {
+  let info;
+  try { info = await api(encodeURIComponent(id)); }
+  catch (e) { return { error: 'Meta ya no tiene este archivo (los guarda unos 30 días).' }; }
+  if (Number(info.file_size) > MAX_MEDIA) return { error: `El archivo pesa ${(Number(info.file_size) / 1048576).toFixed(1)} MB y el panel solo abre hasta 3 MB. Pídele a la paciente que lo envíe por correo.` };
+  const r = await fetch(info.url, { headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}` } });
+  if (!r.ok) return { error: 'No se pudo descargar el archivo de Meta.' };
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > MAX_MEDIA) return { error: 'El archivo es muy pesado para abrirlo en el panel.' };
+  return { mime: info.mime_type || r.headers.get('content-type') || 'application/octet-stream', datos: buf.toString('base64') };
+}
+
 // ---------------------------------------------------------------- Estado y preparación
 async function probar() {
   if (!configurado()) return { ok: false, error: 'falta configurar' };
@@ -97,4 +112,4 @@ async function suscrita() {
   catch (e) { return null; }
 }
 
-module.exports = { configurado, numero, limpio, base, enviarPlantilla, enviarTexto, enviarBotones, enviarEnlace, probar, estadoPlantillas, crearPlantilla, borrarPlantilla, suscribir, suscrita };
+module.exports = { configurado, numero, limpio, base, enviarPlantilla, enviarTexto, enviarBotones, enviarEnlace, descargarMedia, probar, estadoPlantillas, crearPlantilla, borrarPlantilla, suscribir, suscrita };

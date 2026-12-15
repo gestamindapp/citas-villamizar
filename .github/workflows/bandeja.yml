@@ -1,0 +1,14 @@
+# Cada 15 minutos le pide a la app que revise si hay mensajes sin leer en la bandeja (Panel › Mensajes)
+# y, si toca, te manda el aviso por WhatsApp. La frecuencia real (15, 30, 45 o 60 min) se elige en el panel.
+name: Aviso de mensajes sin leer
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Revisar la bandeja
+        run: curl -fsS --max-time 60 "https://citas.danielvillamizar.com/api/cita?tarea=bandeja"

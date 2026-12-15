@@ -11,6 +11,7 @@ const { firma, firmaValida, cuandoTexto, leerTodo } = require('./_lib/confirmaci
 const { regla, cancelarPorPaciente } = require('./_lib/cancelar');
 const watextos = require('./_lib/watextos');
 const { puedeReprogramar } = require('./_lib/reprogramar');
+const bandeja = require('./_lib/bandeja');
 
 const H = 3600000;
 
@@ -46,8 +47,16 @@ async function estado(db, s) {
   const ref = db.doc(`waMensajes/${s.id}`);
   const snap = await ref.get();
   if (!snap.exists) return;
-  const { citaId, tipo, limite } = snap.data();
+  const { citaId, tipo, limite, chat, msg } = snap.data();
   await ref.update({ estado: s.status });
+  // Mensaje de la bandeja (Panel › Mensajes): se marca enviado / entregado / leído / no llegó.
+  if (chat && msg) {
+    const orden = ['enviado', 'sent', 'delivered', 'read'];
+    const m = db.doc(`waChats/${chat}/mensajes/${msg}`);
+    const actual = ((await m.get()).data() || {}).estado;
+    if (s.status === 'failed' || orden.indexOf(s.status) > orden.indexOf(actual)) await m.update({ estado: s.status }).catch(() => {});
+    return;
+  }
   const cita = db.doc(`citas/${citaId}`);
   if (s.status === 'failed') {
     const motivo = (s.errors && s.errors[0] && (s.errors[0].error_data && s.errors[0].error_data.details || s.errors[0].title)) || 'sin detalle';
@@ -68,8 +77,13 @@ async function mensaje(db, m, req, contactos = []) {
   const payload = m.type === 'button' ? m.button && m.button.payload
     : m.type === 'interactive' && m.interactive.button_reply ? m.interactive.button_reply.id : null;
   const accion = payload && leerPayload(payload);
-  if (accion) return responderBoton(db, de, accion, req);
-  return respuestaAutomatica(db, de);
+  // Bandeja de mensajes: todo lo que escribe queda guardado para leerlo y responderlo desde el panel.
+  const perfil = c0.profile && c0.profile.name;
+  await bandeja.entrante(db, m, de, perfil, accion && accion.id !== 'prueba' ? accion.id : null).catch((e) => console.error('Bandeja', e.message));
+  if (accion) await responderBoton(db, de, accion, req);
+  else if (m.type !== 'reaction') await respuestaAutomatica(db, de);
+  // Aviso a tu celular si hay mensajes sin leer (como máximo 1 cada X minutos).
+  await bandeja.avisar(db).catch((e) => console.error('Aviso bandeja', e.message));
 }
 
 // Texto general + indicaciones del servicio, en el mismo orden y con el mismo formato que el correo.
@@ -153,15 +167,19 @@ async function responderPrueba(db, de, a) {
   return wa.enviarTexto(de, await texto('canceladaConFavor'));
 }
 
-// Si la paciente escribe algo: se le indica el WhatsApp del consultorio (una vez cada 12 h por número).
+// Si la paciente escribe algo: con la bandeja apagada se le indica el WhatsApp del consultorio; con la bandeja activa,
+// el texto de Panel › WhatsApp › Bandeja. Una vez cada 12 h por número.
 async function respuestaAutomatica(db, de) {
   const ref = db.doc(`waContactos/${de}`);
   const s = await ref.get();
   if (s.exists && s.data().autoRespuestaEn && s.data().autoRespuestaEn.toMillis() > Date.now() - 12 * H) return;
+  // Con la bandeja activa: "te respondemos pronto" (o el horario de atención si escribe fuera de horario).
+  if (await bandeja.respuestaAutomatica(db, de)) return ref.set({ autoRespuestaEn: admin.firestore.Timestamp.now() }, { merge: true });
   const consultorio = await leerConsultorio(db);
   const num = String(consultorio.whatsapp || '');
   const texto = await watextos.respuesta(db, 'automatica', { whatsapp: num.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') });
-  await wa.enviarEnlace(de, texto, 'Escribir al consultorio', `https://wa.me/51${num}`);
+  const r = await wa.enviarEnlace(de, texto, 'Escribir al consultorio', `https://wa.me/51${num}`);
+  await bandeja.anotarSaliente(db, bandeja.chatId(de), { tipo: 'automatica', texto, waId: r && r.messages && r.messages[0] && r.messages[0].id, por: 'auto' }).catch(() => {});
   // Solo se anota si salió bien: si falló, la próxima vez se vuelve a intentar.
   await ref.set({ autoRespuestaEn: admin.firestore.Timestamp.now() }, { merge: true });
 }

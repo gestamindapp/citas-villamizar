@@ -165,6 +165,27 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .arrastrando .agarre{cursor:grabbing}
 body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
+.enl{border:0;background:none;padding:0;font:700 13px Mulish,sans-serif;color:var(--blue-deep);text-decoration:underline;cursor:pointer}
+.nb{display:inline-block;background:#F0AAB4;color:var(--ink);border-radius:999px;padding:0 7px;font-size:12px;font-weight:700;margin-left:4px}
+.chatf{display:flex;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer;font:inherit;color:inherit}
+.chatf.nuevo{border-color:var(--blue);border-width:1.5px}
+.chatf .t{flex:1;min-width:0}.chatf .t b{font:600 15px Poppins,sans-serif}
+.chatf .u{font-size:13.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.chatf .hr{font-size:12px;color:var(--soft);flex-shrink:0}
+.burbs{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.burb{max-width:86%;border-radius:14px;padding:9px 12px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.burb.bpac{background:#fff;border:1px solid var(--line);align-self:flex-start}
+.burb.con{background:var(--mist);align-self:flex-end}
+.burb.auto{background:#EEF0F1;color:var(--soft);align-self:flex-end}
+.burb .h{display:block;font-size:11.5px;color:var(--soft);margin-top:3px;white-space:normal}
+.burb img{display:block;max-width:100%;border-radius:10px;margin-bottom:4px}
+.burb audio{display:block;width:230px;max-width:100%}
+.rap{border:1.5px solid #CFE0E6;background:#fff;color:#2D6578;font:600 13px Mulish,sans-serif;border-radius:999px;padding:7px 12px;cursor:pointer;min-height:36px}
+.ventana{border-radius:10px;padding:9px 12px;font:600 13.5px Mulish,sans-serif;margin-bottom:12px}
+.ventana.ok{background:#E6F2EC;color:#22573F}.ventana.no{background:#FDF3E1;color:#7A4F08;font-weight:400}
+.plantillaw{border:1.5px dashed #CFE0E6;border-radius:12px;padding:10px 12px;font-size:14.5px;margin:6px 0 10px}
+.hor{display:grid;grid-template-columns:96px 1fr 1fr;gap:8px;align-items:center;margin-bottom:8px;font-size:14px}
+.rapEd{border-top:1px solid var(--line);padding:10px 0}
 </style>
 </head>
 <body>
@@ -184,6 +205,7 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
   <div id="app" hidden>
     <nav class="tabs" id="tabs">
       <button type="button" data-tab="citas" class="on">Citas</button>
+      <button type="button" data-tab="msj">Mensajes</button>
       <button type="button" data-tab="dias">Días bloqueados</button>
       <button type="button" data-tab="serv">Servicios</button>
       <button type="button" data-tab="cons">Consultorio</button>
@@ -194,6 +216,44 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
     <div id="tab-citas">
       <div id="citas"><p class="vacio">Cargando…</p></div>
       <p class="vacio" style="margin-top:14px;font-size:13px">Se actualiza solo cada minuto. Las citas que no pagan el abono a tiempo dejan la hora libre para otras pacientes.</p>
+    </div>
+
+    <div id="tab-msj" hidden>
+      <div id="msjLista">
+        <p class="choque" id="msjApagada" hidden style="margin:0 0 14px">La bandeja está apagada: los mensajes se guardan aquí, pero las pacientes no reciben "te respondemos pronto" y a ti no te llega el aviso. <button type="button" class="enl" data-ir-bandeja>Activarla</button></p>
+        <section class="card">
+          <label class="campo" for="msjBuscar">Buscar por nombre o número</label>
+          <input id="msjBuscar" type="search" placeholder="Ej. María o 987…" autocomplete="off">
+        </section>
+        <div id="msjChats"><p class="vacio">Cargando…</p></div>
+        <p class="vacio" style="margin-top:12px;font-size:13px">Lo que escriben las pacientes al 940 828 428. Se actualiza solo. <button type="button" class="enl" data-ir-bandeja>Ajustes de la bandeja</button></p>
+      </div>
+      <div id="msjChat" hidden>
+        <p style="margin:0 0 12px"><button type="button" class="btn2" id="msjVolver">‹ Volver a los mensajes</button></p>
+        <section class="card">
+          <div class="fila" style="border-top:0;padding:0">
+            <div><strong id="mcNombre" style="font:600 17px Poppins,sans-serif"></strong><small id="mcNumero"></small></div>
+            <button type="button" class="enl" id="mcCitas" hidden>Ver sus citas</button>
+          </div>
+          <div class="fila" id="mcProxima" hidden style="margin-top:10px;border-top:1px solid var(--line)"></div>
+        </section>
+        <div id="mcVentana"></div>
+        <div class="burbs" id="mcBurbujas"></div>
+        <section class="card" id="mcResponder">
+          <p class="campo" style="margin:0 0 6px">Respuestas rápidas</p>
+          <div id="mcRapidas" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
+          <label class="campo" for="mcTexto">Tu respuesta</label>
+          <textarea id="mcTexto" rows="3" maxlength="4000" placeholder="Escribe tu respuesta…"></textarea>
+          <p style="margin:10px 0 0"><button type="button" class="btn" id="mcEnviar">Enviar</button></p>
+        </section>
+        <section class="card" id="mcFuera" hidden>
+          <p class="ventana no" style="margin:0 0 10px"><strong>Pasaron más de 24 h desde su último mensaje.</strong><br>WhatsApp solo deja enviar un mensaje aprobado por Meta. Cuando ella responda, podrás escribirle libremente otra vez.</p>
+          <p class="campo" style="margin:0">Este es el mensaje que le llegará:</p>
+          <div class="plantillaw" id="mcRetomarTxt"></div>
+          <button type="button" class="btn" id="mcRetomar">Enviar mensaje para retomar</button>
+          <p class="vacio" id="mcRetomarNota" style="font-size:13px;margin-top:6px">Cuesta alrededor de S/ 0.10.</p>
+        </section>
+      </div>
     </div>
 
     <div id="tab-pac" hidden>
@@ -576,6 +636,36 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
           <div class="sw"><button type="button" id="waNo">No</button><button type="button" id="waSi">Sí</button></div>
         </div>
         <p class="vacio" style="margin-top:8px;font-size:13px">Cuándo sale cada recordatorio se elige en Consultorio › Recordatorios (casilla WhatsApp).</p>
+      </section>
+      <section class="card" id="waBandeja">
+        <p class="titulo">Bandeja de mensajes</p>
+        <div class="fila" style="border-top:0">
+          <div>Bandeja activa<small id="bjNota"></small></div>
+          <div class="sw"><button type="button" id="bjNo">No</button><button type="button" id="bjSi">Sí</button></div>
+        </div>
+        <p class="campo" style="margin:12px 0 6px"><strong>Horario de atención</strong> (feriados: cerrado)</p>
+        <div id="bjHorario"></div>
+        <label class="campo" for="bjDentro" style="margin-top:12px">Respuesta automática dentro del horario</label>
+        <textarea id="bjDentro" rows="3" maxlength="700"></textarea>
+        <label class="campo" for="bjFuera" style="margin-top:10px">Respuesta automática fuera del horario</label>
+        <textarea id="bjFuera" rows="5" maxlength="700"></textarea>
+        <p class="ayuda">[horario] y [web] se cambian solos. Se envía como máximo una vez cada 12 h a cada paciente.</p>
+        <div class="prevw" id="bjPrevia"></div>
+
+        <p class="campo" style="margin:16px 0 6px"><strong>Aviso a tu celular</strong></p>
+        <label class="campo" for="bjCel">Número que recibe el aviso</label>
+        <input id="bjCel" type="tel" inputmode="numeric" maxlength="11" placeholder="9__ ___ ___">
+        <p class="campo" style="margin:10px 0 4px">Frecuencia máxima del aviso</p>
+        <div class="sw modo" id="bjFrec" role="group" aria-label="Frecuencia del aviso"></div>
+        <p class="ayuda">Un solo aviso juntando los mensajes nuevos, como máximo 1 por hora. Si ya los leíste en el panel no se envía, y de noche (horario de silencio) tampoco.</p>
+        <div id="bjPlantillas"></div>
+        <button type="button" class="btn2" id="bjPreparar" style="width:100%;margin-top:6px" hidden>Enviar mensajes a Meta para aprobación</button>
+
+        <p class="campo" style="margin:16px 0 0"><strong>Respuestas rápidas</strong></p>
+        <div id="bjRapidas"></div>
+        <button type="button" class="btn2" id="bjAgregar" style="width:100%">+ Agregar respuesta rápida</button>
+        <p class="ayuda">Puedes usar [dirección], [maps] y [web]: se cambian solos.</p>
+        <p style="margin:12px 0 0"><button type="button" class="btn" id="bjGuardar">Guardar bandeja</button></p>
       </section>
       <section class="card">
         <p class="titulo">Textos de los mensajes</p>
@@ -1711,7 +1801,7 @@ async function cargarServicios() {
 
 // ---------- WhatsApp ----------
 const ESTW = { APPROVED: 'Aprobado', PENDING: 'En revisión', IN_APPEAL: 'En revisión', REJECTED: 'Rechazado', PAUSED: 'Pausado', DISABLED: 'Desactivado', falta: 'Sin enviar' };
-const EJEMPLO = { nombre: 'María', servicio: 'Ecografía morfológica 5D', fecha: 'jueves 10 de diciembre, 9:30 a. m.', lugar: 'Av. Ejemplo 123', pago: 'abono de S/ 105 recibido · resto a pagar el día de la cita: S/ 245', codigo: 'VZ-4821', indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores', abono: '105', whatsapp: '970 472 115', horas: '12', limite: 'miércoles 9 de diciembre, 10:00 p. m.', paciente: 'María Elena Torres', evento: 'Hora liberada (no confirmó)', detalle: 'No confirmó a tiempo. El abono de S/ 105 no se devuelve. La hora ya está libre para otra paciente' };
+const EJEMPLO = { nombre: 'María', servicio: 'Ecografía morfológica 5D', fecha: 'jueves 10 de diciembre, 9:30 a. m.', lugar: 'Av. Ejemplo 123', pago: 'abono de S/ 105 recibido · resto a pagar el día de la cita: S/ 245', codigo: 'VZ-4821', indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores', abono: '105', whatsapp: '970 472 115', horas: '12', limite: 'miércoles 9 de diciembre, 10:00 p. m.', paciente: 'María Elena Torres', cantidad: '3', evento: 'Hora liberada (no confirmó)', detalle: 'No confirmó a tiempo. El abono de S/ 105 no se devuelve. La hora ya está libre para otra paciente' };
 let waDatos = null, waEdit = null;
 const etq = (e) => `[${e === 'codigo' ? 'código' : e}]`;
 async function cargarWhatsapp() {
@@ -1802,7 +1892,7 @@ $('waPreparar').onclick = async () => {
   try {
     const r = await api('POST', { accion: 'whatsapp', op: 'preparar' });
     aviso(r.errores.length ? 'Algunos no se enviaron: ' + r.errores.join(' · ') : 'Enviados a Meta. Revisa en un rato si ya están aprobados.', r.errores.length ? 'err' : 'ok');
-    await cargarWhatsapp();
+    await cargarWhatsapp(); pintarPlantillasBandeja();
   } catch (e) { aviso(e.message, 'err'); }
   $('waPreparar').disabled = false;
 };
@@ -2012,16 +2102,258 @@ $('ceroSi').onclick = async () => {
   b.disabled = false;
 };
 
+// ---------- Mensajes (bandeja del 940) ----------
+let msjDatos = null, chatAbierto = null, chatFirma = '';
+const horaMsj = (ms) => { const d = new Date(ms - 5 * 3600000), h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
+function cuandoMsj(ms) {
+  const dia = (x) => new Date(x - 5 * 3600000).toISOString().slice(0, 10);
+  const hoy = dia(Date.now());
+  if (dia(ms) === hoy) return horaMsj(ms);
+  if (dia(ms) === dia(Date.now() - 86400000)) return 'ayer';
+  return cuandoCorto(ms, false);
+}
+const numTxt = (n) => (n ? '+51 ' + celTxt(String(n).replace(/^51/, '')) : '');
+function marcarContador(n) {
+  const b = document.querySelector('#tabs [data-tab=msj]');
+  b.replaceChildren(document.createTextNode('Mensajes'));
+  if (n) b.append(el('span', 'nb', String(n)));
+}
+async function cargarMensajes() {
+  const d = await api('GET', 'vista=bandeja');
+  msjDatos = d;
+  marcarContador(d.noLeidos);
+  $('msjApagada').hidden = d.activa;
+  pintarChats();
+}
+function pintarChats() {
+  if (!msjDatos) return;
+  const q = $('msjBuscar').value.trim().toLowerCase();
+  const dig = q.replace(/\D/g, '');
+  const lista = msjDatos.chats.filter((c) => !q || String(c.nombre || '').toLowerCase().includes(q) || (dig.length >= 3 && String(c.numero || '').includes(dig)));
+  const cont = $('msjChats');
+  if (!msjDatos.chats.length) return cont.replaceChildren(el('p', 'vacio', 'Todavía no hay mensajes. Aquí aparecerá lo que las pacientes escriban al 940 828 428.'));
+  if (!lista.length) return cont.replaceChildren(el('p', 'vacio', 'No hay conversaciones con ese nombre o número.'));
+  cont.replaceChildren(...lista.map((c) => {
+    const b = el('button', 'chatf' + (c.noLeidos ? ' nuevo' : '')); b.type = 'button';
+    const t = el('div', 't');
+    const arriba = el('div'); arriba.style.cssText = 'display:flex;justify-content:space-between;gap:6px';
+    arriba.append(el('b', null, c.nombre || numTxt(c.numero) || 'Sin nombre'), el('span', 'hr', cuandoMsj(c.ultimoEn)));
+    t.append(arriba, el('div', 'u', (c.ultimoDe === 'consultorio' ? 'Tú: ' : '') + c.ultimoTexto));
+    const chips = el('div'); chips.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px';
+    chips.append(c.paciente ? el('span', 'chp ve', 'Paciente') : el('span', 'chp', 'No registrada'));
+    if (c.noLeidos) chips.append(el('span', 'nb', `${c.noLeidos} nuevo${c.noLeidos > 1 ? 's' : ''}`));
+    if (!c.abierta) chips.append(el('span', 'chp am', 'Pasaron 24 h'));
+    t.append(chips); b.append(t);
+    b.onclick = () => abrirChat(c.id).catch((e) => aviso(e.message, 'err'));
+    return b;
+  }));
+}
+$('msjBuscar').oninput = pintarChats;
+function verMsj(cual) { $('msjLista').hidden = cual !== 'lista'; $('msjChat').hidden = cual !== 'chat'; }
+$('msjVolver').onclick = () => { chatAbierto = null; verMsj('lista'); cargarMensajes().catch((e) => aviso(e.message, 'err')); };
+document.querySelectorAll('[data-ir-bandeja]').forEach((b) => { b.onclick = () => { document.querySelector('#tabs [data-tab=wa]').click(); setTimeout(() => $('waBandeja').scrollIntoView({ behavior: 'smooth' }), 300); }; });
+
+async function abrirChat(id) {
+  chatAbierto = id; chatFirma = '';
+  await api('POST', { accion: 'bandeja', op: 'leido', id });
+  api('GET', 'vista=bandeja').then((x) => { msjDatos = x; marcarContador(x.noLeidos); }).catch(() => {});
+  const d = await api('GET', 'vista=chat&id=' + encodeURIComponent(id));
+  $('mcTexto').value = '';
+  pintarChat(d.chat, true);
+  verMsj('chat');
+  window.scrollTo(0, document.body.scrollHeight);
+}
+async function refrescarChat() {
+  if (!chatAbierto) return;
+  const d = await api('GET', 'vista=chat&id=' + encodeURIComponent(chatAbierto));
+  const nuevos = d.chat.mensajes.length && d.chat.mensajes[d.chat.mensajes.length - 1].de === 'paciente';
+  if (pintarChat(d.chat) && nuevos) await api('POST', { accion: 'bandeja', op: 'leido', id: chatAbierto }).catch(() => {});
+}
+const ESTADO_MSJ = { enviado: '✓', sent: '✓', delivered: '✓✓', read: '✓✓ leído', failed: '⚠ no llegó' };
+const MEDIA_TXT = { imagen: 'Ver foto', audio: 'Escuchar audio', documento: 'Abrir documento', video: 'Ver video' };
+// Devuelve true si algo cambió (para no repintar mientras escribes).
+function pintarChat(c, forzar) {
+  const firma = JSON.stringify([c.mensajes.map((m) => [m.id, m.estado]), c.ventanaHasta, c.proxima]);
+  if (!forzar && firma === chatFirma) return false;
+  chatFirma = firma;
+  $('mcNombre').textContent = c.nombre || numTxt(c.numero) || 'Sin nombre';
+  $('mcNumero').textContent = [c.nombre ? numTxt(c.numero) : '', c.pacienteId ? '' : c.perfil ? 'No registrada · nombre en WhatsApp' : 'No registrada'].filter(Boolean).join(' · ');
+  $('mcCitas').hidden = !c.pacienteId;
+  $('mcCitas').onclick = () => { document.querySelector('#tabs [data-tab=pac]').click(); abrirFicha(c.pacienteId).catch((e) => aviso(e.message, 'err')); };
+  const px = $('mcProxima'); px.hidden = !c.proxima;
+  if (c.proxima) {
+    const t = el('div'); t.append(el('small', null, 'Próxima cita'), document.createTextNode(`${c.proxima.servicio} · ${cuandoCorto(c.proxima.inicio)}`));
+    px.replaceChildren(t, el('span', 'chp ' + (c.proxima.estado === 'confirmada' ? 've' : 'am'), c.proxima.estado === 'confirmada' ? 'Confirmada' : 'Por pagar'));
+  }
+  const falta = c.ventanaHasta - Date.now();
+  const abierta = falta > 0;
+  $('mcVentana').replaceChildren(abierta ? el('p', 'ventana ok', falta < 3600000 ? 'Puedes escribirle libremente por menos de 1 h más.' : `Puedes escribirle libremente por ${Math.floor(falta / 3600000)} h más.`) : '');
+  $('mcResponder').hidden = !abierta; $('mcFuera').hidden = abierta;
+  $('mcRetomarTxt').textContent = c.retomar.texto;
+  $('mcRetomar').disabled = !c.retomar.aprobado;
+  $('mcRetomarNota').textContent = c.retomar.aprobado ? 'Cuesta alrededor de S/ 0.10.' : 'Primero Meta debe aprobar este mensaje (WhatsApp › Bandeja › Enviar mensajes a Meta).';
+  $('mcRapidas').replaceChildren(...c.rapidas.map((r) => {
+    const b = el('button', 'rap', r.titulo); b.type = 'button';
+    b.onclick = () => { const ta = $('mcTexto'); const a = ta.selectionStart, z = ta.selectionEnd; ta.value = ta.value.slice(0, a) + r.texto + ta.value.slice(z); ta.focus(); ta.selectionStart = ta.selectionEnd = a + r.texto.length; };
+    return b;
+  }));
+  $('mcBurbujas').replaceChildren(...(c.mensajes.length ? c.mensajes.map((m) => burbuja(c.id, m)) : [el('p', 'vacio', 'Sin mensajes.')]));
+  return true;
+}
+function burbuja(chat, m) {
+  const b = el('div', 'burb ' + (m.de === 'paciente' ? 'bpac' : m.por === 'auto' ? 'auto' : 'con'));
+  if (m.tipo === 'boton') b.append(el('span', 'chp ve', 'Tocó el botón: ' + m.texto));
+  else if (m.media && MEDIA_TXT[m.tipo]) {
+    const caja = el('div');
+    const v = el('button', 'btn2', MEDIA_TXT[m.tipo] + (m.media.nombre ? ' · ' + m.media.nombre : '')); v.type = 'button';
+    v.onclick = async () => {
+      v.disabled = true; v.textContent = 'Abriendo…';
+      try {
+        const d = await api('GET', `vista=media&id=${encodeURIComponent(chat)}&msg=${encodeURIComponent(m.id)}`);
+        const url = `data:${d.mime};base64,${d.datos}`;
+        let x;
+        if (m.tipo === 'imagen') { x = el('img'); x.src = url; x.alt = 'Foto enviada por la paciente'; }
+        else if (m.tipo === 'audio' || m.tipo === 'video') { x = el(m.tipo); x.controls = true; x.src = url; }
+        else { x = el('a', 'btn2', 'Descargar ' + (m.media.nombre || 'documento')); x.href = url; x.download = m.media.nombre || 'documento'; }
+        caja.replaceChildren(x);
+      } catch (e) { v.disabled = false; v.textContent = MEDIA_TXT[m.tipo]; aviso(e.message, 'err'); }
+    };
+    caja.append(v); b.append(caja);
+    if (m.texto) { const t = el('div', null, m.texto); t.style.marginTop = '6px'; b.append(t); }
+  } else b.append(document.createTextNode(m.texto));
+  const pie = [m.por === 'auto' ? 'Respuesta automática' : m.tipo === 'plantilla' ? 'Mensaje para retomar' : '', cuandoMsj(m.en) === horaMsj(m.en) ? horaMsj(m.en) : `${cuandoMsj(m.en)}, ${horaMsj(m.en)}`, m.de === 'consultorio' ? ESTADO_MSJ[m.estado] || '' : ''].filter(Boolean).join(' · ');
+  b.append(el('span', 'h', pie));
+  return b;
+}
+$('mcEnviar').onclick = async () => {
+  const texto = $('mcTexto').value.trim();
+  if (!texto || !chatAbierto) return;
+  $('mcEnviar').disabled = true;
+  try {
+    const d = await api('POST', { accion: 'bandeja', op: 'responder', id: chatAbierto, texto });
+    $('mcTexto').value = '';
+    pintarChat(d.chat, true);
+    window.scrollTo(0, document.body.scrollHeight);
+  } catch (e) { aviso(e.message, 'err'); refrescarChat().catch(() => {}); }
+  $('mcEnviar').disabled = false;
+};
+$('mcRetomar').onclick = async () => {
+  if (!chatAbierto || !confirm('Se enviará el mensaje aprobado para retomar la conversación (cuesta alrededor de S/ 0.10). ¿Continuar?')) return;
+  $('mcRetomar').disabled = true;
+  try {
+    const d = await api('POST', { accion: 'bandeja', op: 'retomar', id: chatAbierto });
+    pintarChat(d.chat, true);
+    aviso('Enviado. Cuando la paciente responda podrás escribirle libremente.', 'ok');
+  } catch (e) { aviso(e.message, 'err'); $('mcRetomar').disabled = false; }
+};
+// Se actualiza solo: cada 20 s con la pestaña abierta, y el contador cada minuto en las demás.
+setInterval(() => {
+  if ($('app').hidden || document.hidden || $('tab-msj').hidden) return;
+  (chatAbierto ? refrescarChat() : cargarMensajes()).catch(() => {});
+}, 20000);
+setInterval(() => { if (!$('app').hidden && !document.hidden && $('tab-msj').hidden) api('GET', 'vista=bandeja').then((d) => marcarContador(d.noLeidos)).catch(() => {}); }, 60000);
+
+// ---------- Ajustes de la bandeja (pestaña WhatsApp) ----------
+let bjDatos = null;
+const HORAS_BJ = []; for (let m = 5 * 60; m <= 23 * 60; m += 30) HORAS_BJ.push(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`);
+const hora12 = (h) => { const [a, b] = h.split(':').map(Number); return `${a % 12 || 12}:${String(b).padStart(2, '0')} ${a < 12 ? 'a. m.' : 'p. m.'}`; };
+function selectHora(valor, cerrado) {
+  const s = el('select');
+  if (cerrado) s.append(el('option', null, 'Cerrado'));
+  if (cerrado) s.options[0].value = '';
+  for (const h of HORAS_BJ) { const o = el('option', null, hora12(h)); o.value = h; s.append(o); }
+  s.value = valor || '';
+  return s;
+}
+async function cargarBandeja() {
+  const d = await api('GET', 'vista=bandeja-config');
+  bjDatos = d;
+  $('bjSi').className = d.activa ? 'on' : ''; $('bjNo').className = d.activa ? '' : 'off';
+  $('bjNota').textContent = d.activa ? `Activa · ahora ${d.abiertoAhora ? 'dentro' : 'fuera'} del horario` : 'Los mensajes se guardan igual, pero sin respuesta "te respondemos pronto" ni aviso a tu celular';
+  $('bjHorario').replaceChildren(...[['lv', 'Lun a vie'], ['sab', 'Sábado'], ['dom', 'Domingo']].map(([k, n]) => {
+    const h = d.horario[k];
+    const f = el('div', 'hor'); f.dataset.k = k;
+    const de = selectHora(h && h.desde, true), a = selectHora(h && h.hasta, false);
+    de.setAttribute('aria-label', n + ': abre'); a.setAttribute('aria-label', n + ': cierra');
+    a.disabled = !h;
+    de.onchange = () => { a.disabled = !de.value; if (de.value && !a.value) a.value = '20:00'; previaBandeja(); };
+    a.onchange = previaBandeja;
+    f.append(el('span', null, n), de, a);
+    return f;
+  }));
+  $('bjDentro').value = d.textoDentro; $('bjFuera').value = d.textoFuera;
+  $('bjCel').value = celTxt(d.celular || d.celularConsultorio);
+  $('bjFrec').replaceChildren(...d.frecuencias.map((m) => {
+    const b = el('button', d.frecuencia === m ? 'on' : '', m === 60 ? 'Cada 1 hora' : `Cada ${m} min`); b.type = 'button'; b.dataset.m = m;
+    b.onclick = () => { $('bjFrec').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); };
+    return b;
+  }));
+  $('bjRapidas').replaceChildren(...d.rapidas.map(filaRapida));
+  previaBandeja();
+  pintarPlantillasBandeja();
+}
+function pintarPlantillasBandeja() {
+  if (!waDatos) return;
+  const ps = waDatos.plantillas.filter((p) => ['avisoBandeja', 'retomar'].includes(p.clave));
+  $('bjPlantillas').replaceChildren(...ps.map((p) => {
+    const f = el('div', 'fila'); const t = el('div', null, p.titulo); t.append(el('small', null, 'Necesita aprobación de Meta · ~S/ 0.10 cada envío'));
+    f.append(t, el('span', 'estw ' + p.estado, ESTW[p.estado] || p.estado));
+    return f;
+  }));
+  $('bjPreparar').hidden = !waDatos.conexion.ok || !ps.some((p) => p.estado === 'falta' || (p.estado === 'REJECTED' && !p.activa));
+}
+function filaRapida(r) {
+  const f = el('div', 'rapEd');
+  const t = el('input'); t.maxLength = 30; t.placeholder = 'Nombre corto (ej. Ubicación)'; t.value = r.titulo || ''; t.className = 'rTit'; t.setAttribute('aria-label', 'Nombre de la respuesta rápida');
+  const x = el('textarea'); x.rows = 2; x.maxLength = 1000; x.placeholder = 'Texto que se inserta'; x.value = r.texto || ''; x.className = 'rTxt'; x.style.marginTop = '6px'; x.setAttribute('aria-label', 'Texto de la respuesta rápida');
+  const q = el('button', 'quitar', 'Quitar'); q.type = 'button'; q.style.marginTop = '6px'; q.onclick = () => f.remove();
+  f.append(t, x, q);
+  return f;
+}
+function horarioDe() {
+  const h = {};
+  $('bjHorario').querySelectorAll('.hor').forEach((f) => { const [de, a] = f.querySelectorAll('select'); h[f.dataset.k] = de.value ? { desde: de.value, hasta: a.value } : null; });
+  return h;
+}
+function previaBandeja() {
+  const h = horarioDe();
+  const p = [['lv', 'de lunes a viernes'], ['sab', 'los sábados'], ['dom', 'los domingos']].filter(([k]) => h[k]).map(([k, n]) => `${n} de ${hora12(h[k].desde)} a ${hora12(h[k].hasta)}`);
+  const hor = !p.length ? 'en horario de oficina' : p.length === 1 ? p[0] : p.slice(0, -1).join(', ') + ' y ' + p[p.length - 1];
+  const txt = $('bjFuera').value.replace(/\[horario\]/gi, hor).replace(/\[web\]/gi, location.origin.replace(/^https?:\/\//, '')).replace(/([ap]\. m\.)\./g, '$1');
+  const pv = $('bjPrevia'); pv.replaceChildren(el('small', null, 'ASÍ LO VE LA PACIENTE FUERA DE HORARIO'), document.createTextNode(txt));
+}
+$('bjFuera').oninput = previaBandeja;
+$('bjAgregar').onclick = () => { const f = filaRapida({}); $('bjRapidas').append(f); f.querySelector('input').focus(); };
+async function guardarBandeja(extra) {
+  const on = $('bjFrec').querySelector('button.on');
+  const datos = extra || {
+    horario: horarioDe(), textoDentro: $('bjDentro').value, textoFuera: $('bjFuera').value,
+    celular: $('bjCel').value.replace(/\D/g, ''), frecuencia: on ? Number(on.dataset.m) : 45,
+    rapidas: [...$('bjRapidas').querySelectorAll('.rapEd')].map((f) => ({ titulo: f.querySelector('.rTit').value, texto: f.querySelector('.rTxt').value })),
+  };
+  await api('POST', { accion: 'bandeja', op: 'config', datos });
+  await cargarBandeja();
+}
+$('bjGuardar').onclick = async () => {
+  $('bjGuardar').disabled = true;
+  try { await guardarBandeja(); aviso('Bandeja guardada.', 'ok'); } catch (e) { aviso(e.message, 'err'); }
+  $('bjGuardar').disabled = false;
+};
+$('bjSi').onclick = () => guardarBandeja({ activa: true }).then(() => aviso('Bandeja activada.', 'ok')).catch((e) => aviso(e.message, 'err'));
+$('bjNo').onclick = () => guardarBandeja({ activa: false }).then(() => aviso('Bandeja apagada.', 'ok')).catch((e) => aviso(e.message, 'err'));
+$('bjPreparar').onclick = () => $('waPreparar').onclick();
+
 // ---------- Pestañas ----------
 document.querySelectorAll('#tabs button').forEach((b) => {
   b.onclick = () => {
     document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    for (const t of ['citas', 'dias', 'serv', 'cons', 'wa', 'pac']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    for (const t of ['citas', 'msj', 'dias', 'serv', 'cons', 'wa', 'pac']) $('tab-' + t).hidden = t !== b.dataset.tab;
     if (b.dataset.tab === 'pac') { verPac('pacLista'); buscarPacientes().catch((e) => aviso(e.message, 'err')); }
     if (b.dataset.tab === 'serv') { verSv('sv-inicio'); cargarServicios().catch((e) => aviso(e.message, 'err')); }
     if (b.dataset.tab === 'citas') cargarCitas().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'cons') cargarConsultorio().catch((e) => aviso(e.message, 'err'));
-    if (b.dataset.tab === 'wa') cargarWhatsapp().catch((e) => aviso(e.message, 'err'));
+    if (b.dataset.tab === 'wa') cargarWhatsapp().then(cargarBandeja).catch((e) => aviso(e.message, 'err'));
+    if (b.dataset.tab === 'msj') { chatAbierto = null; verMsj('lista'); cargarMensajes().catch((e) => aviso(e.message, 'err')); }
     sessionStorage.setItem('tabPanel', b.dataset.tab);
   };
 });
@@ -2032,7 +2364,11 @@ async function entrar() {
     await cargar();
     sessionStorage.setItem('clavePanel', clave);
     $('login').hidden = true; $('app').hidden = false;
-    const tab = sessionStorage.getItem('tabPanel') || 'citas';
+    // El aviso de WhatsApp abre /panel?tab=msj directo en Mensajes.
+    const pedida = new URLSearchParams(location.search).get('tab');
+    const tab = [pedida, sessionStorage.getItem('tabPanel'), 'citas'].find((t) => t && document.querySelector(`#tabs [data-tab="${CSS.escape(t)}"]`));
+    if (pedida) history.replaceState(null, '', location.pathname);
+    if (tab !== 'msj') api('GET', 'vista=bandeja').then((d) => marcarContador(d.noLeidos)).catch(() => {});
     document.querySelector(`#tabs [data-tab=${tab}]`).click();
     const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
     $('desde').min = $('hasta').min = hoy;

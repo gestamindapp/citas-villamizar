@@ -17,6 +17,7 @@ const ETIQUETAS = {
   abono: '105', whatsapp: '970 472 115', horas: '12',
   limite: 'miércoles 9 de diciembre, 10:00 p. m.', paciente: 'María Elena Torres', evento: 'Hora liberada (no confirmó)',
   detalle: 'No confirmó a tiempo. El abono de S/ 105 no se devuelve. La hora ya está libre para otra paciente',
+  cantidad: '3',
 };
 
 // Mensajes automáticos. Los botones son fijos (no se editan).
@@ -72,6 +73,19 @@ const PLANTILLAS = {
     texto: 'Aviso de citas: *[evento]*\n\nPaciente: [paciente]\nServicio: [servicio]\nDía: [fecha]\nDetalle: [detalle].\n\nRevisa tu panel de citas.',
     botones: [{ tipo: 'URL', texto: 'Ver en el panel', ruta: '/panel' }],
   },
+  // --- Bandeja de mensajes (Módulo 6, api/_lib/bandeja.js)
+  avisoBandeja: {
+    base: 'aviso_mensajes', titulo: 'Aviso para ti (mensajes nuevos)', cuando: 'A tu celular, cuando hay mensajes de pacientes sin leer en la bandeja',
+    etiquetas: ['cantidad'], opcional: true, paraDoctor: true,
+    texto: 'Mensajes de pacientes sin leer: *[cantidad]*.\n\nEntra a la bandeja del panel para responderlos.',
+    botones: [{ tipo: 'URL', texto: 'Abrir bandeja', ruta: '/panel?tab=msj' }],
+  },
+  retomar: {
+    base: 'retomar_conversacion', titulo: 'Retomar una conversación', cuando: 'Desde la bandeja, cuando pasaron más de 24 h desde el último mensaje de la paciente',
+    etiquetas: [], opcional: true, pie: 'Consultorio Dr. Daniel Villamizar',
+    texto: 'Hola. Te escribimos del consultorio del Dr. Daniel Villamizar: tenemos un mensaje para ti. Respóndenos por aquí para continuar la conversación.',
+    botones: [],
+  },
 };
 
 // Respuestas libres (cambian al instante).
@@ -126,11 +140,12 @@ function definicion(k, nombre, texto) {
   const cuerpo = texto.replace(RE, () => `{{${++n}}}`);
   const ejemplo = [...texto.matchAll(RE)].map((m) => ETIQUETAS[clave(m[1].trim())]);
   const enlace = `${wa.base()}/?c=`;
+  const pie = p.pie !== undefined ? p.pie : p.paraDoctor ? 'Aviso automático de tu app de citas.' : PIE;
   return {
     name: nombre, language: 'es', category: 'UTILITY',
     components: [
       { type: 'BODY', text: cuerpo, ...(n ? { example: { body_text: [ejemplo] } } : {}) },
-      { type: 'FOOTER', text: p.paraDoctor ? 'Aviso automático de tu app de citas.' : PIE },
+      ...(pie ? [{ type: 'FOOTER', text: pie }] : []),
       // Botón de enlace: "Ver mi cita" lleva el token de la paciente; los de ruta fija (p. ej. /panel) no llevan dato.
       ...(p.botones.length ? [{ type: 'BUTTONS', buttons: p.botones.map((b) => b.tipo === 'URL'
         ? (b.ruta ? { type: 'URL', text: b.texto, url: `${wa.base()}${b.ruta}` } : { type: 'URL', text: b.texto, url: `${enlace}{{1}}`, example: [`${enlace}ejemplo1234567890abcdef`] })

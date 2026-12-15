@@ -1,12 +1,14 @@
 // /api/cita — lo que hace la paciente desde el correo de recordatorio, y la tarea horaria de recordatorios.
 // GET  ?t=<token>&a=confirmar|cancelar → página para confirmar asistencia o cancelar (nada cambia sin tocar el botón)
 // POST t, a                                → hace el cambio
+// GET  ?tarea=bandeja                    → aviso al doctor de mensajes sin leer en la bandeja (cada 15 min)
 // GET  ?tarea=recordatorios              → libera las horas sin confirmar y envía los recordatorios que tocan (cada hora; no hace nada dos veces)
 const { admin, getDb } = require('./_lib/firebase');
 const { esc } = require('./_lib/correo');
 const { cuandoTexto } = require('./_lib/confirmacion');
 const { enviarRecordatorios } = require('./_lib/recordatorios');
 const { liberarSinConfirmar } = require('./_lib/liberar');
+const { avisar: avisarBandeja } = require('./_lib/bandeja');
 const { regla: reglaCancelar, cancelarPorPaciente } = require('./_lib/cancelar');
 
 function pagina(titulo, cuerpo) {
@@ -30,11 +32,14 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const db = getDb();
   try {
+    // Aviso de mensajes sin leer de la bandeja (GitHub Actions cada 15 min; la app respeta la frecuencia elegida).
+    if (req.query && req.query.tarea === 'bandeja') return res.status(200).json({ ok: true, ...(await avisarBandeja(db)) });
     if (req.query && req.query.tarea === 'recordatorios') {
       // Primero se liberan las horas sin confirmar (así no sale un recordatorio a una cita que se libera).
       const liberadas = await liberarSinConfirmar(db, req).catch((e) => ({ error: e.message }));
       const r = await enviarRecordatorios(db, req);
-      return res.status(200).json({ ok: true, ...r, liberadas });
+      const bandeja = await avisarBandeja(db).catch((e) => ({ error: e.message }));
+      return res.status(200).json({ ok: true, ...r, liberadas, bandeja });
     }
 
     res.setHeader('content-type', 'text/html; charset=utf-8');

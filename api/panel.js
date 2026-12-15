@@ -12,6 +12,8 @@
 // POST {accion:'whatsapp', op:'preparar'|'activar'|'desactivar'}
 // POST {accion:'whatsapp', op:'plantilla', clave, texto}  → nueva versión del mensaje automático (Meta la revisa)
 // POST {accion:'whatsapp', op:'respuesta', clave, texto}  → respuesta libre (cambia al instante)
+// GET  ?vista=bandeja · ?vista=chat&id=… · ?vista=media&id=…&msg=… · ?vista=bandeja-config → Bandeja de mensajes (Módulo 6)
+// POST {accion:'bandeja', op:'responder'|'retomar'|'leido', id, texto?} · {accion:'bandeja', op:'config', datos}
 // GET  ?mes=AAAA-MM                 → feriados del mes (con su estado) + bloqueos vigentes
 // POST {accion:'bloquear', desde, hasta, motivo, horaDesde?, horaHasta?, forzar?} → días completos o esas horas cada día
 // POST {accion:'feriado', fecha, cerrado:true|false}
@@ -35,6 +37,7 @@ const pacientes = require('./_lib/pacientes');
 const { limiteDe } = require('./_lib/recordatorios');
 const enlaces = require('./_lib/enlaces');
 const catalogo = require('./_lib/catalogo');
+const bandeja = require('./_lib/bandeja');
 
 function claveValida(req) {
   const esperada = process.env.ADMIN_CLAVE || '';
@@ -146,6 +149,21 @@ module.exports = async (req, res) => {
       const conexion = await wa.probar();
       const textos = await watextos.vistaPanel(db);
       return res.status(200).json({ ok: true, configurado: wa.configurado(), activo: !!consultorio.whatsappActivo, conexion, ...textos, webhook: !!process.env.WHATSAPP_VERIFY_TOKEN });
+    }
+    // ---- Bandeja de mensajes
+    if (req.method === 'GET' && req.query.vista === 'bandeja') return res.status(200).json({ ok: true, ...(await bandeja.listar(db)) });
+    if (req.method === 'GET' && req.query.vista === 'bandeja-config') return res.status(200).json({ ok: true, ...(await bandeja.vistaConfig(db)) });
+    if (req.method === 'GET' && (req.query.vista === 'chat' || req.query.vista === 'media')) {
+      const id = bandeja.chatId(req.query.id);
+      if (!id || id !== String(req.query.id)) return res.status(400).json({ ok: false, error: 'Falta la conversación.' });
+      if (req.query.vista === 'chat') {
+        const chat = await bandeja.ver(db, id);
+        return chat ? res.status(200).json({ ok: true, chat }) : res.status(404).json({ ok: false, error: 'Esta conversación ya no existe.' });
+      }
+      const msg = String(req.query.msg || '');
+      if (!msg || msg.includes('/')) return res.status(400).json({ ok: false, error: 'Falta el mensaje.' });
+      const r = await bandeja.media(db, id, msg);
+      return r.error ? res.status(404).json({ ok: false, error: r.error }) : res.status(200).json({ ok: true, ...r });
     }
     if (req.method === 'GET' && req.query.vista === 'pacientes') return res.status(200).json({ ok: true, ...(await pacientes.listar(db, String(req.query.q || '').slice(0, 60))) });
     if (req.method === 'GET' && req.query.vista === 'paciente') {
@@ -404,6 +422,25 @@ module.exports = async (req, res) => {
         return res.status(200).json({ ok: true });
       }
       return res.status(400).json({ ok: false, error: 'Acción de WhatsApp no reconocida.' });
+    }
+
+    if (body.accion === 'bandeja') {
+      if (body.op === 'config') {
+        const r = await bandeja.guardarConfig(db, body.datos);
+        if (r.error) return res.status(400).json({ ok: false, error: r.error });
+        return res.status(200).json({ ok: true, ...(await bandeja.vistaConfig(db)) });
+      }
+      const id = bandeja.chatId(body.id);
+      if (!id || id !== String(body.id)) return res.status(400).json({ ok: false, error: 'Falta la conversación.' });
+      if (body.op === 'leido') { await bandeja.marcarLeido(db, id); return res.status(200).json({ ok: true }); }
+      if (body.op === 'responder' || body.op === 'retomar') {
+        let r;
+        try { r = body.op === 'responder' ? await bandeja.responder(db, id, body.texto) : await bandeja.retomar(db, id); }
+        catch (e) { return res.status(502).json({ ok: false, error: e.message }); }
+        if (r.error) return res.status(409).json({ ok: false, error: r.error, fuera: !!r.fuera });
+        return res.status(200).json({ ok: true, chat: await bandeja.ver(db, id) });
+      }
+      return res.status(400).json({ ok: false, error: 'Acción de la bandeja no reconocida.' });
     }
 
     if (body.accion === 'paciente') {
