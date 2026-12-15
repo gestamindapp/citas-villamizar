@@ -110,6 +110,13 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
 .monto span{display:block;font-size:14px;opacity:.9}
 .monto b{display:block;font:700 42px/1.15 Poppins,sans-serif}
 .monto small{display:block;font-size:13px;opacity:.92}
+.formas{display:grid;gap:10px;margin-bottom:14px}
+.forma{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px solid var(--blue);border-radius:14px;background:#fff;padding:14px;cursor:pointer;color:var(--soft);font:inherit}
+.forma b{display:block;font:700 16px Mulish,sans-serif;color:var(--ink)}
+.forma small{display:block;font-size:14px;color:var(--soft)}
+.forma.sel{border:2.5px solid var(--blue-deep);background:var(--mist);color:var(--blue-deep);padding:13px}
+.btn.wa{background:var(--wa)}
+.dudas.ayudame{background:var(--wa);color:#fff;border-color:var(--wa);padding:14px;font-size:16px}
 .qrcard{text-align:center}
 .qrcard img{display:block;width:100%;max-width:280px;margin:0 auto;border-radius:10px}
 .btn2{display:inline-block;margin-top:12px;border:1.5px solid var(--blue);border-radius:12px;background:#fff;padding:11px 16px;font:700 15px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer;text-decoration:none;text-align:center}
@@ -277,6 +284,26 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
     <h2 class="titulo2">Paga tu abono para confirmar tu cita</h2>
     <div class="caja" id="pResumen"></div>
     <div class="monto"><span>Monto a pagar ahora</span><b id="pMonto"></b><small id="pResto"></small></div>
+    <p class="paso" style="margin:0 0 8px">¿Cómo quieres pagar?</p>
+    <div class="formas" role="radiogroup" aria-label="Cómo quieres pagar">
+      <button type="button" class="forma sel" data-forma="yo" role="radio" aria-checked="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>
+        <span><b>Pagar yo con Yape o Plin</b><small>QR o número para copiar</small></span>
+      </button>
+      <button type="button" class="forma" data-forma="familiar" role="radio" aria-checked="false">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M21 21v-2a4 4 0 0 0-3-3.9"/></svg>
+        <span><b>Que un familiar pague por mí</b><small>Le envío el enlace por WhatsApp</small></span>
+      </button>
+    </div>
+    <!-- Paga un familiar: se le envía el enlace de esta misma cita -->
+    <section class="card" id="pFam" hidden>
+      <p class="paso">Envía tu cita a un familiar</p>
+      <p style="margin:0 0 4px;font-size:15px">Tu familiar abre el enlace en su celular, paga <strong id="pMonto3"></strong> con Yape o Plin y sube la captura. Tu cita se confirma sola.</p>
+      <a class="btn wa" id="pFamWa" target="_blank" rel="noopener" style="margin-top:12px">Enviar por WhatsApp</a>
+      <button type="button" class="btn2 ancho" id="pFamCopiar" style="width:100%;margin-top:10px">Copiar enlace</button>
+      <div class="nota warn" id="pVence2" style="margin:12px 0 0"></div>
+    </section>
+    <div id="pYo">
     <section class="card qrcard">
       <p class="paso" style="margin-bottom:6px">Paga con Yape o Plin</p>
       <img id="pQr" alt="Código QR para pagar con Yape o Plin">
@@ -299,9 +326,10 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
       <label class="check"><input type="checkbox" id="pAcepto"> <strong>Entiendo y acepto</strong></label>
     </section>
     <button type="button" class="btn" id="pYaPague">Ya pagué · subir comprobante</button>
-    <a class="dudas" id="pWa" target="_blank" rel="noopener">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
-      ¿Tienes dudas? Escríbenos
+    </div>
+    <a class="dudas ayudame" id="pWa" target="_blank" rel="noopener">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+      Quiero que me ayuden
     </a>
   </div>
 
@@ -780,11 +808,28 @@ function pintarPago(c) {
   $('pCel').textContent = fmtCel(pagoInfo.celular);
   $('pVence').replaceChildren(el('strong', null, `Te guardamos la hora ${venceTexto(c.venceEn)}`.replace(/\.?$/, '.')), document.createTextNode('Si no subes tu abono a tiempo, la cita se cancela y la hora queda libre.'));
   $('pPolitica').replaceChildren(conFormato(pagoInfo.politica || ''));
-  $('pWa').href = waLink(`Hola, tengo una consulta sobre el abono de mi cita ${c.codigo} (${c.servicio}, ${fechaLarga(c.fecha)} a las ${hora12(c.hora)}).`);
+  $('pWa').href = waLink(`Hola, necesito ayuda para pagar el abono de mi cita ${c.codigo} (${c.servicio}, ${fechaLarga(c.fecha)} a las ${hora12(c.hora)}).`);
+  // Paga un familiar: comparte el enlace de esta misma cita (/?c=<token>)
+  $('pMonto3').textContent = sol(c.abono);
+  $('pVence2').replaceChildren(el('strong', null, `Tu familiar debe pagar ${venceTexto(c.venceEn)}`.replace(/\.?$/, '.')), document.createTextNode('Si no, la cita se cancela y la hora queda libre.'));
+  const enlace = location.origin + '/?c=' + c.token;
+  $('pFamWa').href = 'https://wa.me/?text=' + encodeURIComponent(`Hola, ¿me ayudas a pagar el abono de mi cita? Son ${sol(c.abono)} por Yape o Plin (${c.servicio}, ${fechaLarga(c.fecha)} a las ${hora12(c.hora)}). Entra aquí, paga y sube la captura: ${enlace}`);
+  $('pFamCopiar').onclick = async () => {
+    try { await navigator.clipboard.writeText(enlace); $('pFamCopiar').textContent = '¡Enlace copiado!'; } catch { $('pFamCopiar').textContent = enlace; }
+    setTimeout(() => { $('pFamCopiar').textContent = 'Copiar enlace'; }, 2500);
+  };
+  elegirForma('yo');
   $('sInfo').textContent = `Abono de ${sol(c.abono)} · ${c.servicio} · ${cap(fechaLarga(c.fecha))}, ${hora12(c.hora)}`;
   if (c.correo && !$('sCorreo').value) $('sCorreo').value = c.correo;
   mostrar('pago');
 }
+
+function elegirForma(f) {
+  document.querySelectorAll('.forma').forEach((b) => { const on = b.dataset.forma === f; b.classList.toggle('sel', on); b.setAttribute('aria-checked', on); });
+  $('pYo').hidden = f !== 'yo';
+  $('pFam').hidden = f !== 'familiar';
+}
+document.querySelectorAll('.forma').forEach((b) => { b.onclick = () => elegirForma(b.dataset.forma); });
 
 $('pCopiar').onclick = async () => {
   try { await navigator.clipboard.writeText(pagoInfo.celular); $('pCopiar').textContent = '¡Copiado!'; } catch { $('pCopiar').textContent = fmtCel(pagoInfo.celular); }
