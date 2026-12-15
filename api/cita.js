@@ -1,11 +1,12 @@
 // /api/cita — lo que hace la paciente desde el correo de recordatorio, y la tarea horaria de recordatorios.
 // GET  ?t=<token>&a=confirmar|cancelar → página para confirmar asistencia o cancelar (nada cambia sin tocar el botón)
 // POST t, a                                → hace el cambio
-// GET  ?tarea=recordatorios              → envía los recordatorios que tocan (cada hora; no hace nada dos veces)
+// GET  ?tarea=recordatorios              → libera las horas sin confirmar y envía los recordatorios que tocan (cada hora; no hace nada dos veces)
 const { admin, getDb } = require('./_lib/firebase');
 const { esc } = require('./_lib/correo');
 const { cuandoTexto } = require('./_lib/confirmacion');
 const { enviarRecordatorios } = require('./_lib/recordatorios');
+const { liberarSinConfirmar } = require('./_lib/liberar');
 const { regla: reglaCancelar, cancelarPorPaciente } = require('./_lib/cancelar');
 
 function pagina(titulo, cuerpo) {
@@ -30,8 +31,10 @@ module.exports = async (req, res) => {
   const db = getDb();
   try {
     if (req.query && req.query.tarea === 'recordatorios') {
+      // Primero se liberan las horas sin confirmar (así no sale un recordatorio a una cita que se libera).
+      const liberadas = await liberarSinConfirmar(db, req).catch((e) => ({ error: e.message }));
       const r = await enviarRecordatorios(db, req);
-      return res.status(200).json({ ok: true, ...r });
+      return res.status(200).json({ ok: true, ...r, liberadas });
     }
 
     res.setHeader('content-type', 'text/html; charset=utf-8');
@@ -47,6 +50,7 @@ module.exports = async (req, res) => {
     const resumen = `<div class="cita"><strong>${esc(c.servicioNombre)}${c.conConsulta ? ' + consulta' : ''}</strong><br>${esc(cuandoTexto(inicio))}<br><span class="s">Código ${esc(c.codigo)}</span></div>`;
     const verCita = `<a class="btn gris" href="/?c=${encodeURIComponent(t)}">Ver mi cita e indicaciones</a>`;
 
+    if (c.estado === 'cancelada' && c.motivoCancelacion === 'sin-confirmar') return res.send(pagina('Hora liberada', `<h1>Tu hora se liberó</h1>${resumen}<div class="warn">No recibimos tu confirmación a tiempo y la hora quedó libre para otra paciente.</div><p>Si fue un error, escríbenos por WhatsApp y vemos cómo ayudarte.</p>`));
     if (c.estado === 'cancelada') return res.send(pagina('Cita cancelada', `<h1>Esta cita ya está cancelada</h1>${resumen}${c.abonoAFavor ? `<div class="ok">Tienes <strong>S/ ${esc(c.abonoAFavor)}</strong> a favor para tu próxima cita.</div>` : ''}<a class="btn azul" href="/">Reservar una cita</a>`));
     if (c.estado !== 'confirmada') return res.send(pagina('Cita', `<h1>Esta cita aún no está confirmada</h1>${resumen}${verCita}`));
     if (inicio <= ahora) return res.send(pagina('Cita', `<h1>La hora de esta cita ya pasó</h1>${resumen}`));

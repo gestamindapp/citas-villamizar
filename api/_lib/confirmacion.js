@@ -6,7 +6,7 @@ const { admin } = require('./firebase');
 const agenda = require('./agenda');
 const correo = require('./correo');
 const cal = require('./calendario');
-const { leerConsultorio } = require('./consultorio');
+const { leerConsultorio, politicaCompleta } = require('./consultorio');
 const { edadEn } = require('./paciente');
 const wa = require('./whatsapp');
 const watextos = require('./watextos');
@@ -73,7 +73,7 @@ async function leerTodo(db, id) {
     eg: c.eg ? (c.eg.aprox ? c.eg.texto : `${c.eg.texto} (FUM ${String(p.fum || '').split('-').reverse().join('/')})`) + (c.eg.fueraDeRango ? ' · fuera del rango ideal' : '') : null,
     indicaciones: servicio.indicaciones || [],
     textoGeneral: consultorio.textoGeneral,
-    politica: consultorio.politicaCancelacion,
+    politica: politicaCompleta(consultorio),
     whatsapp: String(consultorio.whatsapp || '').replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3'),
     waUrl: `https://wa.me/51${consultorio.whatsapp}?text=${encodeURIComponent(`Hola, mi cita ${c.codigo} fue cancelada porque no se verificó mi abono. Les envío mi captura.`)}`,
   };
@@ -107,8 +107,9 @@ function valoresWa(c, info, consultorio, extra = {}) {
 }
 
 // Guarda a qué cita pertenece cada mensaje, para saber después si llegó o no.
-async function anotarMensaje(db, msj, citaId, tipo) {
-  if (msj) await db.doc(`waMensajes/${msj}`).set({ citaId, tipo, en: admin.firestore.FieldValue.serverTimestamp() }).catch(() => {});
+// limite: el mensaje llevaba la hora límite para confirmar (al llegar se anota cita.limiteEntregado).
+async function anotarMensaje(db, msj, citaId, tipo, { limite } = {}) {
+  if (msj) await db.doc(`waMensajes/${msj}`).set({ citaId, tipo, ...(limite ? { limite: true } : {}), en: admin.firestore.FieldValue.serverTimestamp() }).catch(() => {});
 }
 
 /**
@@ -201,4 +202,18 @@ async function alCancelar(db, id, { pagoNoLlego } = {}) {
   }
 }
 
-module.exports = { descripcionEvento, whatsappActivo, anotarMensaje, valoresWa, lineaPago, leerTodo, enlaceCalendario, alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };
+// WhatsApp al celular del doctor (Panel › Consultorio › Avisos para ti). tipo: 'cancelacion' | 'liberada'.
+// detalle: una frase sin punto final. Devuelve true si salió. Nunca lanza error: es solo un aviso.
+const EVENTO = { cancelacion: '🔴 Cita cancelada por la paciente', liberada: '🔓 Hora liberada (no confirmó)' };
+async function avisarDoctor(db, tipo, info, detalle) {
+  try {
+    const consultorio = await leerConsultorio(db);
+    const cfg = consultorio.avisoDoctor || {};
+    const quiere = tipo === 'cancelacion' ? cfg.cancelaciones : cfg.liberadas;
+    if (!quiere || !cfg.celular || !whatsappActivo(consultorio)) return false;
+    await watextos.enviar(db, 'avisoDoctor', cfg.celular, { evento: EVENTO[tipo], paciente: info.paciente, servicio: info.servicio, fecha: info.cuando, detalle });
+    return true;
+  } catch (e) { console.error('Aviso al doctor', e.message); return false; }
+}
+
+module.exports = { avisarDoctor, descripcionEvento, whatsappActivo, anotarMensaje, valoresWa, lineaPago, leerTodo, enlaceCalendario, alConfirmar, alPagoRecibido, alCancelar, firma, firmaValida, cuandoTexto, urlBase };

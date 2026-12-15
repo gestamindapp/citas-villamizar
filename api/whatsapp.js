@@ -46,14 +46,15 @@ async function estado(db, s) {
   const ref = db.doc(`waMensajes/${s.id}`);
   const snap = await ref.get();
   if (!snap.exists) return;
-  const { citaId, tipo } = snap.data();
+  const { citaId, tipo, limite } = snap.data();
   await ref.update({ estado: s.status });
   const cita = db.doc(`citas/${citaId}`);
   if (s.status === 'failed') {
     const motivo = (s.errors && s.errors[0] && (s.errors[0].error_data && s.errors[0].error_data.details || s.errors[0].title)) || 'sin detalle';
     await cita.update({ [`whatsapp.${tipo}`]: 'no-llego', 'avisos.errores': admin.firestore.FieldValue.arrayUnion(`WhatsApp (${tipo}) no llegó: ${motivo}`) });
   } else if (['delivered', 'read'].includes(s.status)) {
-    await cita.update({ [`whatsapp.${tipo}`]: s.status === 'read' ? 'leido' : 'entregado' });
+    // Le llegó un mensaje con la hora límite para confirmar: desde ahora su hora se puede liberar si no confirma.
+    await cita.update({ [`whatsapp.${tipo}`]: s.status === 'read' ? 'leido' : 'entregado', ...(limite ? { limiteEntregado: true } : {}) });
   }
 }
 
@@ -100,6 +101,7 @@ async function responderBoton(db, de, { a, id }, req) {
     fecha: cuandoTexto(c.inicio.toMillis()), codigo: c.codigo, whatsapp,
   };
   const texto = (k, extra) => watextos.respuesta(db, k, { ...valores, ...extra });
+  if (c.estado === 'cancelada' && c.motivoCancelacion === 'sin-confirmar') return wa.enviarEnlace(de, `Tu hora del ${valores.fecha} se liberó porque no recibimos tu confirmación a tiempo. Escríbenos al *${whatsapp}* y vemos cómo ayudarte.`, 'Escribir al consultorio', `https://wa.me/51${consultorio.whatsapp}`);
   if (c.estado === 'cancelada') return wa.enviarTexto(de, `Tu cita del ${valores.fecha} ya está cancelada.${c.abonoAFavor ? ` Tienes S/ ${c.abonoAFavor} a favor para tu próxima cita.` : ''}`);
   if (c.estado !== 'confirmada' || c.inicio.toMillis() <= Date.now()) return wa.enviarTexto(de, `Esta cita ya no se puede cambiar por aquí. Escríbenos al ${whatsapp}.`);
 

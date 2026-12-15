@@ -15,6 +15,8 @@ const ETIQUETAS = {
   lugar: 'Av. Javier Prado Este 1234, San Isidro', pago: 'abono de S/ 105 recibido · resto a pagar el día de la cita: S/ 245',
   codigo: 'VZ-4821', indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores • Llega 15 minutos antes y trae tu DNI',
   abono: '105', whatsapp: '970 472 115', horas: '12',
+  limite: 'miércoles 9 de diciembre, 10:00 p. m.', paciente: 'María Elena Torres', evento: 'Hora liberada (no confirmó)',
+  detalle: 'No confirmó a tiempo. El abono de S/ 105 no se devuelve. La hora ya está libre para otra paciente',
 };
 
 // Mensajes automáticos. Los botones son fijos (no se editan).
@@ -44,6 +46,31 @@ const PLANTILLAS = {
     etiquetas: ['nombre', 'servicio', 'fecha', 'lugar', 'codigo'], opcional: true,
     texto: 'Hola, [nombre]. Te recordamos tu cita de *[servicio]*:\n[fecha]\n\nLugar: [lugar]\n\n*Para tu cita*\n- Llega 15 minutos antes de tu hora.\n- Toma asiento, _te llamaremos por tu nombre._\n- Por favor, *NO TOQUES LA PUERTA.*\n- Al entrar, pon tu celular en *silencio.*\n\nTe esperamos.',
     botones: [{ tipo: 'URL', texto: 'Ver indicaciones' }],
+  },
+  // --- Hora límite para confirmar (Panel › Consultorio › Recordatorios). Opcionales: sin ellos no se libera ninguna hora.
+  recordatorioLimite: {
+    base: 'recordatorio_limite', titulo: 'Recordatorio con botones y hora límite', cuando: 'Recordatorio con botones (24 h antes), cuando la hora se libera si no confirma',
+    etiquetas: ['nombre', 'servicio', 'fecha', 'lugar', 'codigo', 'limite'], opcional: true,
+    texto: 'Hola, [nombre]. Te recordamos tu cita de *[servicio]*:\n[fecha]\n\nLugar: [lugar]\n\n¿Asistirás? Por favor, confirma antes del:\n*[limite]*\n\nSi no confirmas, tu hora se liberará para otra paciente.',
+    botones: [{ tipo: 'QUICK_REPLY', texto: 'Sí, asistiré' }, { tipo: 'QUICK_REPLY', texto: 'Necesito reprogramar' }, { tipo: 'QUICK_REPLY', texto: 'Necesito cancelar' }, { tipo: 'URL', texto: 'Ver indicaciones' }],
+  },
+  avisoConfirmar: {
+    base: 'recordatorio_sin_confirmar', titulo: 'Recordatorio de 12 h (aún no confirma)', cuando: 'En lugar del de 12 h, si la paciente aún no confirma su asistencia',
+    etiquetas: ['nombre', 'servicio', 'fecha', 'lugar', 'codigo', 'limite'], opcional: true,
+    texto: 'Hola, [nombre]. Tu cita de *[servicio]* es [fecha]\n\n⚠️ *Aún no confirmas tu asistencia.* Si no respondes antes del [limite], tu hora se liberará y el abono no se devuelve.\n\nLugar: [lugar]\n\n¿Asistirás?',
+    botones: [{ tipo: 'QUICK_REPLY', texto: 'Sí, asistiré' }, { tipo: 'QUICK_REPLY', texto: 'Necesito reprogramar' }, { tipo: 'QUICK_REPLY', texto: 'Necesito cancelar' }, { tipo: 'URL', texto: 'Ver indicaciones' }],
+  },
+  liberada: {
+    base: 'cita_liberada', titulo: 'Hora liberada (no confirmó)', cuando: 'Cuando la paciente no confirma a tiempo y su hora se libera',
+    etiquetas: ['nombre', 'servicio', 'fecha', 'codigo', 'whatsapp'], opcional: true,
+    texto: 'Hola, [nombre]. Como no recibimos la confirmación de tu cita de *[servicio]* del [fecha], liberamos tu hora para otra paciente.\n\nSi fue un error, escríbenos al [whatsapp] y vemos cómo ayudarte.',
+    botones: [],
+  },
+  avisoDoctor: {
+    base: 'aviso_consultorio', titulo: 'Aviso para ti (cancelación u hora liberada)', cuando: 'A tu celular, cuando una paciente cancela o se libera una hora',
+    etiquetas: ['evento', 'paciente', 'servicio', 'fecha', 'detalle'], opcional: true, paraDoctor: true,
+    texto: 'Aviso de citas: *[evento]*\n\nPaciente: [paciente]\nServicio: [servicio]\nDía: [fecha]\nDetalle: [detalle].\n\nRevisa tu panel de citas.',
+    botones: [{ tipo: 'URL', texto: 'Ver en el panel', ruta: '/panel' }],
   },
 };
 
@@ -102,10 +129,11 @@ function definicion(k, nombre, texto) {
     name: nombre, language: 'es', category: 'UTILITY',
     components: [
       { type: 'BODY', text: cuerpo, ...(n ? { example: { body_text: [ejemplo] } } : {}) },
-      { type: 'FOOTER', text: PIE },
-      { type: 'BUTTONS', buttons: p.botones.map((b) => b.tipo === 'URL'
-        ? { type: 'URL', text: b.texto, url: `${enlace}{{1}}`, example: [`${enlace}ejemplo1234567890abcdef`] }
-        : { type: 'QUICK_REPLY', text: b.texto }) },
+      { type: 'FOOTER', text: p.paraDoctor ? 'Aviso automático de tu app de citas.' : PIE },
+      // Botón de enlace: "Ver mi cita" lleva el token de la paciente; los de ruta fija (p. ej. /panel) no llevan dato.
+      ...(p.botones.length ? [{ type: 'BUTTONS', buttons: p.botones.map((b) => b.tipo === 'URL'
+        ? (b.ruta ? { type: 'URL', text: b.texto, url: `${wa.base()}${b.ruta}` } : { type: 'URL', text: b.texto, url: `${enlace}{{1}}`, example: [`${enlace}ejemplo1234567890abcdef`] })
+        : { type: 'QUICK_REPLY', text: b.texto }) }] : []),
     ],
   };
 }
@@ -130,7 +158,7 @@ async function nuevaVersion(db, k, texto) {
   await wa.crearPlantilla(definicion(k, nombre, r.texto));
   // Una versión anterior que seguía en revisión (o rechazada) ya no sirve: se borra.
   if (actual.nueva && actual.nueva.nombre) await wa.borrarPlantilla(actual.nueva.nombre).catch(() => {});
-  const nueva = { nombre, texto: r.texto, orden: r.orden, botones: p.botones.map((b) => ({ tipo: b.tipo })), estado: 'PENDING', enviadaEn: admin.firestore.Timestamp.now() };
+  const nueva = { nombre, texto: r.texto, orden: r.orden, botones: p.botones.map((b) => ({ tipo: b.tipo, ...(b.ruta ? { fija: true } : {}) })), estado: 'PENDING', enviadaEn: admin.firestore.Timestamp.now() };
   await db.doc('config/whatsapp').set({ plantillas: { [k]: { version, activa: actual.activa || null, nueva } } }, { merge: true });
   return nueva;
 }
@@ -192,7 +220,8 @@ async function probar(db, k, cel, { lugar, respuestas } = {}) {
   if (!PLANTILLAS[k]) throw new Error('Mensaje no reconocido.');
   const valores = { ...ETIQUETAS, nombre: 'Prueba', codigo: 'PRUEBA', fecha: 'mañana a las 9:30 a. m.', lugar: lugar || ETIQUETAS.lugar, indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores (ejemplo)' };
   if (k === 'confirmacion') valores.fecha = ETIQUETAS.fecha;
-  return enviar(db, k, cel, valores, { token: 'prueba', respuestas: k === 'recordatorio' ? respuestas : [] });
+  const conBotones = PLANTILLAS[k].botones.some((b) => b.tipo === 'QUICK_REPLY');
+  return enviar(db, k, cel, valores, { token: PLANTILLAS[k].paraDoctor ? null : 'prueba', respuestas: conBotones ? respuestas : [] });
 }
 
 // ¿Están aprobados todos los mensajes automáticos?
@@ -213,7 +242,7 @@ async function vistaPanel(db) {
         textoActivo: c.activa ? c.activa.texto : null,
         estado: c.nueva ? c.nueva.estado : c.activa ? 'APPROVED' : 'falta',
         motivo: c.nueva ? c.nueva.motivo || null : null,
-        activa: !!c.activa,
+        activa: !!c.activa, opcional: !!p.opcional,
       };
     }),
     respuestas: Object.entries(RESPUESTAS).map(([k, r]) => ({ clave: k, titulo: r.titulo, etiquetas: r.etiquetas, texto: textoRespuesta(cfg, k), predeterminado: r.texto })),

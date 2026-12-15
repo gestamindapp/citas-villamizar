@@ -2,7 +2,7 @@
 // Con 24 h o más: lo pagado queda a favor (pacientes/{id}.saldo). Con menos: no se devuelve.
 const { admin } = require('./firebase');
 const correo = require('./correo');
-const { alCancelar, leerTodo, urlBase } = require('./confirmacion');
+const { alCancelar, leerTodo, urlBase, avisarDoctor } = require('./confirmacion');
 
 const H = 3600000;
 
@@ -31,6 +31,7 @@ async function cancelarPorPaciente(db, ref, { via, req } = {}) {
     try {
       const { info, consultorio } = await leerTodo(db, ref.id);
       await correo.enviar({ para: consultorio.correoAvisos, nombre: 'Citas · ' + consultorio.nombre, asunto: `Cancelada por la paciente${via === 'whatsapp' ? ' (WhatsApp)' : ''} · ${info.cuando} · ${info.paciente}`, html: correo.correoCancelo(info, { aFavor, panel: `${urlBase(req)}/panel` }) });
+      await avisarDoctor(db, 'cancelacion', info, `${aFavor ? `Canceló con 24 h o más: S/ ${aFavor} quedan a su favor` : 'Canceló con menos de 24 h: el abono no se devuelve'}${via === 'whatsapp' ? ' (por WhatsApp)' : ''}. La hora ya está libre`);
     } catch (e) { console.error('Aviso de cancelación', e.message); }
   }
   return { ok, aFavor };

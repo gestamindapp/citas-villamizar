@@ -93,7 +93,7 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .recItem .f1{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px}
 .recItem .f1 select{width:auto;min-width:70px}
 .recItem .f2{display:flex;gap:6px 16px;flex-wrap:wrap;padding:6px 0 0 30px}
-.recItem label.ch{display:flex;align-items:center;gap:6px;min-height:40px;font-size:14px;margin:0;cursor:pointer}
+.recItem label.ch,.avisosDoc label.ch{display:flex;align-items:center;gap:6px;min-height:40px;font-size:14px;margin:0;cursor:pointer}
 .recItem input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue-deep)}
 .recItem.apagado .f2,.recItem.apagado .f1 select{opacity:.5}
 .silencio{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:15px}
@@ -108,6 +108,9 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .btn2{border:1.5px solid var(--blue);border-radius:10px;background:#fff;padding:9px 14px;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
 .chipw{display:inline-block;font:700 12px Mulish,sans-serif;padding:3px 9px;border-radius:999px;margin:6px 6px 0 0;background:var(--mist);color:#2D6578}
 .chipw.mal{background:#FDF3E1;color:#7A4F08}.chipw.bien{background:#E6F2EC;color:#22573F}
+.enlaceServ code{display:block;background:var(--mist);border-radius:10px;padding:10px 12px;font:600 14px Mulish,sans-serif;color:var(--blue-deep);word-break:break-all}
+.enlaceServ .acciones .btn2{flex:1;text-align:center;text-decoration:none}
+.sinResp{margin-top:8px;background:#FDF3E1;color:#7A4F08;border-radius:10px;padding:8px 10px;font-size:14px}
 .estw{flex-shrink:0;font:700 12px Mulish,sans-serif;padding:3px 9px;border-radius:999px}
 .estw.APPROVED{background:#E6F2EC;color:#22573F}.estw.PENDING,.estw.IN_APPEAL{background:#FDF3E1;color:#7A4F08}.estw.REJECTED,.estw.PAUSED,.estw.DISABLED{background:var(--red-bg);color:var(--red)}.estw.falta{background:var(--line);color:var(--soft)}
 .filaw{cursor:pointer;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit}
@@ -253,6 +256,15 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
       <section class="card">
         <label class="campo" for="servSel">Servicio</label>
         <select id="servSel"></select>
+        <div class="enlaceServ">
+          <label class="campo" style="margin-top:12px">Enlace directo para la paciente</label>
+          <code id="servEnlace"></code>
+          <div class="acciones" style="margin-top:8px">
+            <button type="button" class="btn2" id="servCopiar">📋 Copiar enlace</button>
+            <a class="btn2" id="servWa" target="_blank" rel="noopener">💬 Enviar por WhatsApp</a>
+          </div>
+          <p class="vacio" style="margin-top:6px;font-size:13px">La paciente entra directo a este servicio y solo elige fecha y hora.</p>
+        </div>
         <p class="vacio" style="margin-top:8px;font-size:13px">Las indicaciones las ve la paciente al elegir el servicio, al confirmar su cita y en su correo.</p>
       </section>
       <div id="indLista"></div>
@@ -323,8 +335,21 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
           y las
           <select id="silHasta" aria-label="Silencio hasta"><option value="5">5 a. m.</option><option value="6">6 a. m.</option><option value="7">7 a. m.</option><option value="8">8 a. m.</option></select>
         </div>
+        <label class="campo" for="cLiberar">Si la paciente no confirma su asistencia</label>
+        <select id="cLiberar"><option value="0">No liberar su hora (solo avisarme en el panel)</option><option value="6">Liberar su hora 6 horas antes</option><option value="8">Liberar su hora 8 horas antes</option><option value="12">Liberar su hora 12 horas antes</option></select>
+        <p class="vacio" style="margin-top:6px;font-size:13px">Si la hora límite cae de noche (en el silencio), se adelanta a la hora en que empieza el silencio. Solo se libera si le llegó el WhatsApp con la hora límite y solo en citas pagadas desde que lo activas. La regla se agrega sola al texto que la paciente acepta antes de pagar.</p>
         <div class="ejemploRec" id="recEjemplo"></div>
         <p class="vacio" style="margin-top:8px;font-size:13px">WhatsApp se enciende en la pestaña WhatsApp. "Necesito cancelar" aplica tu regla: con 24 h o más el abono queda a favor.</p>
+      </section>
+      <section class="card">
+        <p class="titulo">Avisos para ti por WhatsApp</p>
+        <label class="campo" for="cDocCel">Tu celular</label>
+        <input id="cDocCel" inputmode="numeric" maxlength="11" placeholder="970472115">
+        <div class="avisosDoc" style="display:flex;flex-direction:column;margin-top:6px">
+          <label class="ch"><input type="checkbox" id="cDocCan" style="width:20px;height:20px;flex-shrink:0"> Cuando una paciente cancela</label>
+          <label class="ch"><input type="checkbox" id="cDocLib" style="width:20px;height:20px;flex-shrink:0"> Cuando se libera una hora porque no confirmó</label>
+        </div>
+        <p class="vacio" style="margin-top:6px;font-size:13px">Llegan desde el número de avisos (cerca de S/ 0.10 cada uno). Las citas nuevas y los pagos siguen llegando a tu correo y al panel.</p>
       </section>
       <section class="card">
         <p class="titulo">Reglas de las reservas</p>
@@ -629,7 +654,9 @@ function tarjetaCita(c, ahora) {
   const porRevisar = c.pago && c.pago.revision === 'por-revisar';
   const dudoso = porRevisar && c.pago.alertas && c.pago.alertas.length;
   const asistira = c.asistencia === 'confirmada';
-  const badge = c.estado === 'cancelada' ? el('span', 'badge b-venc', 'Canceló la paciente')
+  const liberada = c.estado === 'cancelada' && c.motivoCancelacion === 'sin-confirmar';
+  const badge = liberada ? el('span', 'badge b-pend', '🔓 Liberada · no confirmó')
+    : c.estado === 'cancelada' ? el('span', 'badge b-venc', 'Canceló la paciente')
     : c.estado === 'pendiente' ? el('span', 'badge b-pend', `Esperando abono · ${falta(c.venceEn, ahora)}`)
     : c.estado === 'confirmada' ? el('span', 'badge ' + (porRevisar ? 'b-rev' : 'b-ok'), dudoso ? '⚠ Revisar pago' : porRevisar ? 'Pago por revisar' : asistira ? '✓ Asistirá' : 'Confirmada')
     : el('span', 'badge b-venc', 'Vencida · hora liberada');
@@ -662,6 +689,15 @@ function tarjetaCita(c, ahora) {
   if (c.reprogramada) chips.append(el('span', 'chipw', `Reprogramada por la paciente${c.inicioAnterior ? ` · antes ${cuando(c.inicioAnterior)}` : ''}`));
   if (c.canceladaVia === 'whatsapp') chips.append(el('span', 'chipw', 'Canceló por WhatsApp'));
   if (chips.childNodes.length) t.append(chips);
+  if (liberada) {
+    t.append(el('p', 's', 'No confirmó su asistencia a tiempo: el abono no se devuelve · hora liberada'));
+    if (c.inicio > ahora) {
+      const acc = el('div', 'acciones');
+      acc.append(boton('si', 'Recuperar cita', () => recuperar(c), true));
+      t.append(acc);
+    }
+    return t;
+  }
   if (c.estado === 'cancelada') {
     t.append(el('p', 's', c.abonoAFavor ? `S/ ${c.abonoAFavor} quedan a favor para su próxima cita · hora liberada` : 'Canceló con menos de 24 h: el abono no se devuelve · hora liberada'));
     return t;
@@ -702,6 +738,18 @@ function tarjetaCita(c, ahora) {
     f.append(el('span', null, `⚠ No se pudo ${que.join(', ')}.`));
     f.append(boton('btn2 reint', 'Reintentar avisos', () => reintentar(c)));
     t.append(f);
+  }
+  // Ya se le pidió confirmar (recordatorio enviado) y no responde
+  if (c.estado === 'confirmada' && !asistira && c.inicio > ahora && Object.keys(c.recordatorios || {}).length) {
+    const sr = el('div', 'sinResp');
+    sr.append(el('strong', null, '⚠ Aún no confirma su asistencia'), el('br'));
+    sr.append(!c.limite ? 'Llámala o escríbele para confirmar.'
+      : c.limiteEntregado ? (c.limite > ahora ? `Si no confirma, su hora se libera sola el ${cuando(c.limite)}` : 'Su hora se liberará en unos minutos.')
+      : 'El WhatsApp con la hora límite no le llegó: llámala. Su hora no se liberará sola.');
+    const acc3 = el('div', 'acciones');
+    acc3.append(boton('si', '✓ Marcar asistirá', () => marcarAsistira(c)));
+    sr.append(acc3);
+    t.append(sr);
   }
   if (c.estado === 'confirmada' && !(c.avisos && c.avisos.correoPaciente)) t.append(avisoConfirmacion(c));
   const acc = el('div', 'acciones');
@@ -785,6 +833,21 @@ async function accion(tipo, c) {
   } catch (e) { aviso(e.message, 'err'); }
 }
 
+async function marcarAsistira(c) {
+  try {
+    await api('POST', { accion: 'asistira', id: c.id });
+    aviso(`Listo: ${c.nombre.split(' ')[0]} asistirá. Su hora ya no se libera.`, 'ok');
+    await cargarCitas();
+  } catch (e) { aviso(e.message, 'err'); }
+}
+async function recuperar(c) {
+  try {
+    await api('POST', { accion: 'recuperar', id: c.id });
+    aviso(`Cita de ${c.nombre.split(' ')[0]} recuperada y de vuelta en tu Google Calendar. Avísale por WhatsApp.`, 'ok');
+    await cargarCitas();
+  } catch (e) { aviso(e.message, 'err'); }
+}
+
 async function cargarCitas() {
   const d = await api('GET', 'vista=citas');
   cons = d.consultorio || {};
@@ -794,7 +857,8 @@ async function cargarCitas() {
     ['Esperando abono', d.citas.filter((c) => c.estado === 'pendiente')],
     ['Confirmadas', d.citas.filter((c) => c.estado === 'confirmada' && !revisar(c))],
     ['Vencidas (hora liberada)', d.citas.filter((c) => c.estado === 'vencida')],
-    ['Canceladas por la paciente', d.citas.filter((c) => c.estado === 'cancelada')],
+    ['Liberadas por no confirmar', d.citas.filter((c) => c.estado === 'cancelada' && c.motivoCancelacion === 'sin-confirmar')],
+    ['Canceladas por la paciente', d.citas.filter((c) => c.estado === 'cancelada' && c.motivoCancelacion !== 'sin-confirmar')],
   ];
   const partes = [];
   for (const [titulo, lista] of grupos) {
@@ -893,6 +957,8 @@ $('tab-cons').onsubmit = async (ev) => {
     pagoNombre: $('cPagoNombre').value, pagoCelular: $('cPagoCel').value, abonoPorcentaje: Number($('cPct').value),
     abonoMinimo: Number($('cMin').value), politicaCancelacion: $('cPolitica').value, correoAvisos: $('cCorreoAvisos').value,
     recordatorios: leerRecordatorios(), silencio: { desde: Number($('silDesde').value), hasta: Number($('silHasta').value) },
+    liberarHoras: Number($('cLiberar').value),
+    avisoDoctor: { celular: $('cDocCel').value, cancelaciones: $('cDocCan').checked, liberadas: $('cDocLib').checked },
   };
   if (logoNuevo !== undefined) datos.logo = logoNuevo;
   if (qrNuevo !== undefined) datos.qrPago = qrNuevo;
@@ -973,23 +1039,31 @@ function ejemploRecordatorios() {
   const hora = (ms) => { const d = new Date(ms - 5 * 3600000); const h = d.getUTCHours(), m = d.getUTCMinutes(); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
   const dia = (ms, cita) => { const a = Math.floor((ms - 5 * 3600000) / 864e5), b = Math.floor((cita - 5 * 3600000) / 864e5); return a === b ? 'el mismo día' : b - a === 1 ? 'el día anterior' : `${b - a} días antes`; };
   const partes = [];
-  for (const [hh, mm] of [[8, 0], [12, 30], [18, 0]]) {
+  for (const [hh, mm] of [[8, 0], [10, 30], [18, 0]]) {
     const cita = ejemplo(hh, mm);
     const lineas = lista.map((r) => {
       const t = HorarioRecordatorios.momento(cita, r.horas, sil);
       const movido = t !== cita - r.horas * 3600000;
       return `• ${r.horas} h antes → ${dia(t, cita)} a las ${hora(t)}${movido ? ' (movido por el silencio)' : ''} · ${[r.correo && 'correo', r.whatsapp && 'WhatsApp'].filter(Boolean).join(' + ')}${r.botones ? ' · con botones' : ''}`;
     });
+    const lib = Number($('cLiberar').value);
+    if (lib) {
+      const t = HorarioRecordatorios.limite(cita, lib, sil);
+      lineas.push(`• Debe confirmar antes de: ${dia(t, cita)} a las ${hora(t)}${t !== cita - lib * 3600000 ? ' (adelantado por el silencio)' : ''}`);
+    }
     partes.push(`<strong>Cita a las ${hora(cita)}</strong><br>${lineas.length ? lineas.join('<br>') : 'Sin recordatorios activos.'}`);
   }
   $('recEjemplo').innerHTML = '<strong>Ejemplos</strong><br>' + partes.join('<br>');
 }
 function pintarRecordatorios(c) {
   $('recLista').replaceChildren(...(c.recordatorios || []).map(filaRecordatorio));
-  $('silDesde').value = String((c.silencio || {}).desde || 21); $('silHasta').value = String((c.silencio || {}).hasta || 7);
+  $('silDesde').value = String((c.silencio || {}).desde || 22); $('silHasta').value = String((c.silencio || {}).hasta || 6);
+  $('cLiberar').value = String(c.liberarHoras == null ? 8 : c.liberarHoras);
+  const ad = c.avisoDoctor || {};
+  $('cDocCel').value = ad.celular || ''; $('cDocCan').checked = !!ad.cancelaciones; $('cDocLib').checked = !!ad.liberadas;
   ejemploRecordatorios();
 }
-$('silDesde').onchange = $('silHasta').onchange = ejemploRecordatorios;
+$('silDesde').onchange = $('silHasta').onchange = $('cLiberar').onchange = ejemploRecordatorios;
 $('recAgregar').onclick = () => {
   const usadas = leerRecordatorios().map((r) => r.horas);
   if (usadas.length >= 4) return aviso('Máximo 4 recordatorios.', 'err');
@@ -1018,7 +1092,25 @@ function pintarServicio() {
   const s = servicios.find((x) => x.id === $('servSel').value);
   $('indLista').replaceChildren(...(s ? s.indicaciones : []).map(itemIndicacion));
   if (s && !s.indicaciones.length) $('indLista').append(el('p', 'vacio', 'Este servicio aún no tiene indicaciones.'));
+  pintarEnlace(s);
 }
+// Enlace directo a un servicio: la paciente entra con el servicio ya elegido (index.html lee ?servicio=).
+function pintarEnlace(s) {
+  const base = location.hostname.endsWith('vercel.app') ? 'https://citas.danielvillamizar.com' : location.origin;
+  const url = s ? `${base}/?servicio=${encodeURIComponent(s.id)}` : '';
+  $('servEnlace').dataset.url = url;
+  $('servEnlace').textContent = url + (s && !s.activo ? '  (servicio pausado: la paciente verá la lista de servicios)' : '');
+  const nombre = s ? s.nombre.replace(/\s*\(.*\)\s*$/, '') : '';
+  $('servWa').href = `https://wa.me/?text=${encodeURIComponent(`Hola 👋 Aquí puedes reservar tu *${nombre}*: elige el día y la hora que te acomoden.\n${url}`)}`;
+}
+$('servCopiar').onclick = async () => {
+  const url = $('servEnlace').dataset.url;
+  try { await navigator.clipboard.writeText(url); aviso('Enlace copiado. Pégalo en el chat de la paciente.', 'ok'); }
+  catch (e) { // navegadores sin permiso de portapapeles: se selecciona para copiar a mano
+    const r = document.createRange(); r.selectNodeContents($('servEnlace')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    aviso('Mantén presionado el enlace y elige "Copiar".', 'ok');
+  }
+};
 async function cargarServicios() {
   const d = await api('GET', 'vista=servicios');
   const antes = $('servSel').value;
@@ -1045,7 +1137,7 @@ $('indGuardar').onclick = async () => {
 
 // ---------- WhatsApp ----------
 const ESTW = { APPROVED: 'Aprobado', PENDING: 'En revisión', IN_APPEAL: 'En revisión', REJECTED: 'Rechazado', PAUSED: 'Pausado', DISABLED: 'Desactivado', falta: 'Sin enviar' };
-const EJEMPLO = { nombre: 'María', servicio: 'Ecografía morfológica 5D', fecha: 'jueves 10 de diciembre, 9:30 a. m.', lugar: 'Av. Ejemplo 123', pago: 'abono de S/ 105 recibido · resto a pagar el día de la cita: S/ 245', codigo: 'VZ-4821', indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores', abono: '105', whatsapp: '970 472 115', horas: '12' };
+const EJEMPLO = { nombre: 'María', servicio: 'Ecografía morfológica 5D', fecha: 'jueves 10 de diciembre, 9:30 a. m.', lugar: 'Av. Ejemplo 123', pago: 'abono de S/ 105 recibido · resto a pagar el día de la cita: S/ 245', codigo: 'VZ-4821', indicaciones: 'Ven con la vejiga llena • Trae tus ecografías anteriores', abono: '105', whatsapp: '970 472 115', horas: '12', limite: 'miércoles 9 de diciembre, 10:00 p. m.', paciente: 'María Elena Torres', evento: '🔓 Hora liberada (no confirmó)', detalle: 'No confirmó a tiempo. El abono de S/ 105 no se devuelve. La hora ya está libre para otra paciente' };
 let waDatos = null, waEdit = null;
 const etq = (e) => `[${e === 'codigo' ? 'código' : e}]`;
 async function cargarWhatsapp() {
@@ -1065,7 +1157,7 @@ async function cargarWhatsapp() {
   $('waPreparar').hidden = !d.conexion.ok || !faltan.length;
   $('waNotaMeta').hidden = !d.plantillas.some((p) => p.estado === 'PENDING');
   $('waLista').replaceChildren();
-  const todas = d.plantillas.every((p) => p.activa);
+  const todas = d.plantillas.every((p) => p.opcional || p.activa);
   $('waSi').className = d.activo ? 'on' : ''; $('waNo').className = d.activo ? '' : 'off';
   $('waSi').disabled = !todas && !d.activo;
   $('waSwNota').textContent = d.activo ? 'Las pacientes reciben los avisos por WhatsApp' : todas ? 'Todo aprobado: ya puedes activarlo' : 'Se puede activar cuando los mensajes estén aprobados';

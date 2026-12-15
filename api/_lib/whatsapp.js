@@ -39,11 +39,11 @@ const limpio = (v, max = 300) => String(v == null ? '' : v).replace(/[\r\n\t]+/g
 // params: textos de {{1}}, {{2}}…; token: va al final del enlace "Ver mi cita"; respuestas: payload de cada respuesta rápida.
 async function enviarPlantilla(cel, v, { params = [], token, respuestas = [] } = {}) {
   const to = numero(cel);
-  if (!to) throw new Error('El celular de la paciente no es válido para WhatsApp.');
+  if (!to) throw new Error('El celular no es válido para WhatsApp.');
   const components = [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: limpio(t, 900) })) }];
   let rapida = 0;
   (v.botones || []).forEach((b, i) => {
-    if (b.tipo === 'URL' && token) components.push({ type: 'button', sub_type: 'url', index: String(i), parameters: [{ type: 'text', text: token }] });
+    if (b.tipo === 'URL' && token && !b.fija) components.push({ type: 'button', sub_type: 'url', index: String(i), parameters: [{ type: 'text', text: token }] });
     if (b.tipo === 'QUICK_REPLY') components.push({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: respuestas[rapida++] || 'nada' }] });
   });
   const d = await api(`${process.env.WHATSAPP_PHONE_ID}/messages`, {

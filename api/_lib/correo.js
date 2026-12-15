@@ -115,6 +115,7 @@ function correoRecordatorio24(c, enlaces) {
   const cuerpo = parrafo(`Hola ${esc(c.nombre)}, te recordamos tu cita: <strong>${esc(c.cuandoRelativo)}</strong>.`, 'margin-top:0')
     + datosCita(c)
     + parrafo('<strong>¿Podrás asistir?</strong>')
+    + limiteAviso(enlaces.limite)
     + boton(enlaces.confirmar, '✓ Sí, confirmo que asistiré')
     + (enlaces.reprogramar ? boton(enlaces.reprogramar, 'Necesito reprogramar', AZUL, true) : '')
     + boton(enlaces.cancelar, 'Necesito cancelar', '#a52f22', true)
@@ -124,10 +125,16 @@ function correoRecordatorio24(c, enlaces) {
   return marco(/^mañana/.test(c.cuandoRelativo) ? 'Mañana es tu cita' : /^hoy/.test(c.cuandoRelativo) ? 'Hoy es tu cita' : 'Recordatorio de tu cita', cuerpo);
 }
 
-// Recordatorio 12 h antes (sin cancelar)
-function correoRecordatorio12(c) {
+// Hora límite para confirmar (si la regla está activa y la paciente aún no confirma).
+const limiteAviso = (limite) => (limite
+  ? `<div style="margin-top:10px;background:#FDF3E1;color:#7A4F08;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5">Confirma antes del <strong>${esc(limite)}</strong>. Si no confirmas, tu hora se liberará para otra paciente y el abono no se devuelve.</div>`
+  : '');
+
+// Recordatorio 12 h antes (sin cancelar). Si aún no confirma y hay hora límite: aviso + botón para confirmar.
+function correoRecordatorio12(c, { confirmar, limite } = {}) {
   const cuerpo = parrafo(`Hola ${esc(c.nombre)}, te esperamos <strong>${esc(c.cuandoRelativo)}</strong>.`, 'margin-top:0')
     + datosCita(c)
+    + (confirmar && limite ? limiteAviso(limite) + boton(confirmar, '✓ Sí, confirmo que asistiré') : '')
     + (c.mapsUrl ? boton(c.mapsUrl, 'Cómo llegar (Google Maps)', AZUL, true) : '')
     + paraTuCita(c)
     + parrafo(`¿Un imprevisto? Escríbenos por WhatsApp al ${esc(c.whatsapp)}.`, 'font-size:13px;color:#5A5A59');
@@ -141,6 +148,20 @@ function correoCancelo(c, { aFavor, panel }) {
     ['Abono', aFavor ? `S/ ${aFavor} queda a favor para su próxima cita` : 'No se devuelve (canceló con menos de 24 h)'],
   ]) + parrafo('La hora quedó libre y se borró de tu Google Calendar.') + parrafo(`<a href="${esc(panel)}" style="color:${AZUL}">Ver en el panel</a>`, 'font-size:13px');
   return marco('Una paciente canceló su cita', cuerpo);
+}
+
+// Hora liberada porque la paciente no confirmó a tiempo: a ella o al consultorio.
+function correoLiberada(c, { paraPaciente, panel } = {}) {
+  if (paraPaciente) {
+    const cuerpo = parrafo(`Hola ${esc(c.nombre)}, como no recibimos la confirmación de tu cita, liberamos tu hora para otra paciente.`, 'margin-top:0')
+      + datosCita(c)
+      + parrafo(`Según la regla que aceptaste al pagar, el abono no se devuelve. Si fue un error, escríbenos por WhatsApp al ${esc(c.whatsapp)} y vemos cómo ayudarte.`);
+    return marco('Tu hora se liberó', cuerpo);
+  }
+  const cuerpo = filas([['Paciente', c.paciente], ['Celular', c.celular], ['Servicio', c.servicio], ['Fecha y hora', c.cuando], ['Código', c.codigo], ['Abono', 'No se devuelve (no confirmó a tiempo)']])
+    + parrafo('La paciente no confirmó su asistencia a tiempo. La hora quedó libre y se borró de tu Google Calendar. Si te escribe, puedes usar "Recuperar cita" en el panel mientras la hora siga libre.')
+    + parrafo(`<a href="${esc(panel)}" style="color:${AZUL}">Ver en el panel</a>`, 'font-size:13px');
+  return marco('Hora liberada: la paciente no confirmó', cuerpo);
 }
 
 // Cita reprogramada por la paciente: a ella (paraPaciente) o al consultorio.
@@ -162,4 +183,4 @@ function correoReprogramada(c, { anterior, paraPaciente, panel }) {
   return marco(paraPaciente ? 'Tu cita cambió' : 'Cita reprogramada', cuerpo);
 }
 
-module.exports = { correoReprogramada, correoRecordatorio24, correoRecordatorio12, correoCancelo, configurado, probar, enviar, correoDoctor, correoPaciente, correoPagoNoLlego, esc };
+module.exports = { correoLiberada, correoReprogramada, correoRecordatorio24, correoRecordatorio12, correoCancelo, configurado, probar, enviar, correoDoctor, correoPaciente, correoPagoNoLlego, esc };

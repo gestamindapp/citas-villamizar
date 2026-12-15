@@ -7,7 +7,7 @@ const { admin, getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
 const pac = require('./_lib/paciente');
 const { cargarOcupados, ts } = require('./_lib/ocupacion');
-const { leerConsultorio, publico, pagoPublico, calcularAbono } = require('./_lib/consultorio');
+const { leerConsultorio, publico, pagoPublico, calcularAbono, liberarActivo } = require('./_lib/consultorio');
 
 class Aviso extends Error {
   constructor(msg, estado = 400, codigo = null) { super(msg); this.estado = estado; this.codigo = codigo; }
@@ -148,7 +148,7 @@ module.exports = async (req, res) => {
         fin: ts(fin),
         estado: porSaldo ? 'confirmada' : 'pendiente',
         venceEn: ts(venceEn),
-        ...(porSaldo ? { confirmadaEn: marca, confirmadaPor: 'saldo',
+        ...(porSaldo ? { confirmadaEn: marca, confirmadaPor: 'saldo', reglaLimite: liberarActivo(consultorio),
           pago: { monto: 0, operacion: null, metodo: 'saldo', subidoEn: ts(ahora), revision: 'recibido', alertas: [] } } : {}),
         pacienteId: doc.clave,
         pacienteNueva: nueva,

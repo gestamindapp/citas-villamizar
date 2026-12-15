@@ -7,7 +7,7 @@ const { admin, getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
 const pac = require('./_lib/paciente');
 const { cargarOcupados, ts } = require('./_lib/ocupacion');
-const { leerConsultorio, publico, pagoPublico } = require('./_lib/consultorio');
+const { leerConsultorio, publico, pagoPublico, liberarActivo } = require('./_lib/consultorio');
 const { alConfirmar } = require('./_lib/confirmacion');
 const lector = require('./_lib/lector');
 const repro = require('./_lib/reprogramar');
@@ -150,6 +150,8 @@ module.exports = async (req, res) => {
       tx.set(db.doc(`pagos/${ref.id}`), { citaId: ref.id, captura: b.captura, operacion, monto: c.abono, creadoEn: marca });
       tx.update(ref, {
         estado: 'confirmada', confirmadaEn: marca, confirmadaPor: 'abono',
+        // Aceptó la regla de confirmar asistencia al pagar: si no confirma a tiempo, su hora se puede liberar.
+        reglaLimite: liberarActivo(consultorioPago),
         pago: { monto: c.abono, operacion, metodo: 'yape-plin', subidoEn: ts(ahora), revision: 'por-revisar', lectura, alertas },
         ...(mail.valor ? { 'paciente.correo': mail.valor } : {}),
       });

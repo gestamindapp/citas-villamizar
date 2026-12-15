@@ -22,7 +22,18 @@
     return inicioSilencio - H;
   }
 
-  const Recordatorios = { momento, horaLocal };
+  // Hora límite para que la paciente confirme su asistencia: "horas antes" de la cita;
+  // si cae dentro del silencio nocturno, se adelanta al inicio del silencio de esa noche (p. ej. 22:00).
+  function limite(inicioMs, horas, silencio) {
+    const t = inicioMs - horas * H;
+    const desde = silencio ? silencio.desde : null, hasta = silencio ? silencio.hasta : null;
+    if (desde == null || hasta == null || desde === hasta) return t;
+    const h = horaLocal(t);
+    if (!enSilencio(h, desde, hasta)) return t;
+    return h >= desde ? inicioDia(t) + desde * H : inicioDia(t) - 24 * H + desde * H;
+  }
+
+  const Recordatorios = { momento, limite, horaLocal };
   if (typeof module !== 'undefined' && module.exports) module.exports = Recordatorios;
   else raiz.HorarioRecordatorios = Recordatorios;
 })(typeof window !== 'undefined' ? window : this);

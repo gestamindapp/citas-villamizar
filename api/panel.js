@@ -3,6 +3,7 @@
 // GET  ?vista=consultorio           → datos del consultorio
 // GET  ?vista=captura&id=…         → captura del abono de una cita
 // POST {accion:'confirmar'|'cancelar'|'avisada', id}
+// POST {accion:'asistira', id}  → la paciente confirmó por otro medio · {accion:'recuperar', id} → devuelve una hora liberada
 // POST {accion:'pago', id, revision:'recibido'|'no-llego'}
 // POST {accion:'consultorio', datos}
 // GET  ?vista=whatsapp              → conexión con Meta y estado de los mensajes aprobados
@@ -29,6 +30,7 @@ const { alConfirmar, alPagoRecibido, alCancelar, firma } = require('./_lib/confi
 const wa = require('./_lib/whatsapp');
 const watextos = require('./_lib/watextos');
 const pacientes = require('./_lib/pacientes');
+const { limiteDe } = require('./_lib/recordatorios');
 
 function claveValida(req) {
   const esperada = process.env.ADMIN_CLAVE || '';
@@ -262,6 +264,26 @@ module.exports = async (req, res) => {
       return res.status(200).json({ ok: true });
     }
 
+    // La paciente confirmó por otro medio (llamada, WhatsApp personal): su hora ya no se libera sola.
+    if (body.accion === 'asistira') {
+      if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
+      const ref = db.doc(`citas/${body.id}`);
+      const snap = await ref.get();
+      if (!snap.exists || snap.data().estado !== 'confirmada') return res.status(409).json({ ok: false, error: 'Solo se marca en citas confirmadas.' });
+      await ref.update({ asistencia: { estado: 'confirmada', en: ahora, via: 'panel' } });
+      return res.status(200).json({ ok: true });
+    }
+
+    // Devuelve una hora liberada por no confirmar, si sigue libre.
+    if (body.accion === 'recuperar') {
+      if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
+      const r = await recuperarCita(db, body.id);
+      if (r.error) return res.status(409).json({ ok: false, error: r.error });
+      const c = (await db.doc(`citas/${body.id}`).get()).data();
+      await alConfirmar(db, body.id, { conPago: !!(c.pago && c.pago.revision === 'por-revisar'), req }).catch((e) => console.error(e));
+      return res.status(200).json({ ok: true });
+    }
+
     if (body.accion === 'confirmar' || body.accion === 'cancelar') {
       if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
       const r = await cambiarCita(db, body.id, body.accion);
@@ -389,7 +411,7 @@ async function listarCitas(db) {
   const citas = [];
   snap.forEach((d) => {
     const c = d.data();
-    if (c.estado === 'cancelada' && c.canceladaPor !== 'paciente') return; // las que cancela la paciente sí se muestran
+    if (c.estado === 'cancelada' && !['paciente', 'sistema'].includes(c.canceladaPor)) return; // se muestran las que cancela la paciente y las liberadas por no confirmar
     const vencida = c.estado === 'pendiente' && !agenda.ocupa(c, ahora);
     const p = c.paciente || {};
     citas.push({
@@ -422,6 +444,10 @@ async function listarCitas(db) {
       inicioAnterior: c.inicioAnterior ? c.inicioAnterior.toMillis() : null,
       canceladaVia: c.canceladaVia || null,
       canceladaPor: c.canceladaPor || null,
+      motivoCancelacion: c.motivoCancelacion || null,
+      // Hora límite para confirmar (si la regla aplica) y si le llegó el WhatsApp que la dice
+      limite: limiteDe(c, consultorio),
+      limiteEntregado: !!c.limiteEntregado,
       abonoAFavor: c.abonoAFavor || 0,
       saldoUsado: c.saldoUsado || 0,
       // Recordatorios enviados: { horas: true } (p. ej. { 24: true, 12: true })
@@ -433,6 +459,34 @@ async function listarCitas(db) {
   });
   const { nombre, direccion, referencia, mapsUrl, whatsapp, textoGeneral } = consultorio;
   return { ahora, citas, consultorio: { nombre, direccion, referencia, mapsUrl, whatsapp, textoGeneral } };
+}
+
+// Hora liberada por no confirmar → otra vez confirmada (y con asistencia confirmada), solo si la hora sigue libre.
+async function recuperarCita(db, id) {
+  const ref = db.doc(`citas/${id}`);
+  const ahora = Date.now();
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return { error: 'La cita ya no existe.' };
+    const c = snap.data();
+    if (c.estado !== 'cancelada' || c.motivoCancelacion !== 'sin-confirmar') return { error: 'Esta cita no fue liberada por falta de confirmación.' };
+    if (c.inicio.toMillis() <= ahora) return { error: 'La hora de esta cita ya pasó.' };
+    const fecha = agenda.fechaLima(c.inicio.toMillis());
+    const candado = db.doc(`turnos/${c.profesionalId}_${fecha}`);
+    await tx.get(candado);
+    const ocupados = await cargarOcupados(db, c.profesionalId, agenda.instante(fecha, 0), agenda.instante(agenda.sumarDias(fecha, 1), 0), ahora, { tx, excluirId: id });
+    const ini = c.inicio.toMillis(), fin = c.fin.toMillis();
+    if (ocupados.some((o) => ini < o.fin && fin > o.inicio)) return { error: 'Esa hora ya la tomó otra paciente (o hay un bloqueo). Reprográmala con ella.' };
+    const marca = admin.firestore.FieldValue.serverTimestamp();
+    tx.set(candado, { actualizadoEn: marca });
+    tx.update(ref, {
+      estado: 'confirmada', recuperadaEn: marca,
+      canceladaEn: admin.firestore.FieldValue.delete(), canceladaPor: admin.firestore.FieldValue.delete(),
+      motivoCancelacion: admin.firestore.FieldValue.delete(), abonoAFavor: admin.firestore.FieldValue.delete(),
+      asistencia: { estado: 'confirmada', en: marca, via: 'panel' },
+    });
+    return { cambio: true };
+  });
 }
 
 // Confirmar o cancelar. Confirmar una cita vencida solo se permite si su hora sigue libre.

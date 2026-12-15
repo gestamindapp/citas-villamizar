@@ -9,8 +9,8 @@ const { leerTodo, cuandoTexto, urlBase, whatsappActivo, anotarMensaje, firma, va
 const watextos = require('./watextos');
 const { puedeReprogramar } = require('./reprogramar');
 const wa = require('./whatsapp');
-const { leerConsultorio } = require('./consultorio');
-const { momento } = require('../../js/horario-recordatorios.js');
+const { leerConsultorio, liberarActivo } = require('./consultorio');
+const { momento, limite } = require('../../js/horario-recordatorios.js');
 
 const H = 3600000;
 
@@ -49,6 +49,12 @@ async function ventanaAbierta(db, cel) {
   if (!n) return false;
   const s = await db.doc(`waContactos/${n}`).get();
   return s.exists && s.data().ultimoEn && s.data().ultimoEn.toMillis() > Date.now() - 23 * H;
+}
+
+// Hora límite para confirmar de una cita (ms), o null si la regla no aplica (apagada, o cita pagada antes de activarla).
+function limiteDe(c, consultorio) {
+  if (!c.reglaLimite || !liberarActivo(consultorio)) return null;
+  return limite(c.inicio.toMillis(), Number(consultorio.liberarHoras), consultorio.silencio);
 }
 
 async function enviarRecordatorios(db, req) {
@@ -96,12 +102,16 @@ async function enviarRecordatorios(db, req) {
     try {
       const { info } = await leerTodo(db, d.id);
       const datos = { ...info, cuandoMayus: info.cuando.charAt(0).toUpperCase() + info.cuando.slice(1), cuandoRelativo: relativo(inicio, ahora) };
+      // Hora límite para confirmar: solo si la regla aplica a esta cita, aún no confirmó y el límite no pasó.
+      const limiteMs = limiteDe(c, consultorio);
+      const conLimite = !!limiteMs && limiteMs > ahora && !(c.asistencia && c.asistencia.estado === 'confirmada');
+      const limiteTxt = conLimite ? cuandoTexto(limiteMs) : null;
       let enviado = false, intentos = 0;
       if (envio.correo && info.correo) try {
         intentos++;
         const html = envio.botones
-          ? correo.correoRecordatorio24(datos, { confirmar: `${base}/api/cita?t=${c.tokenGestion}&a=confirmar`, cancelar: `${base}/api/cita?t=${c.tokenGestion}&a=cancelar`, reprogramar: puedeReprogramar(c, consultorio).ok ? `${base}/?c=${c.tokenGestion}&r=1` : null, horas: consultorio.reprogramarHastaHoras })
-          : correo.correoRecordatorio12(datos);
+          ? correo.correoRecordatorio24(datos, { confirmar: `${base}/api/cita?t=${c.tokenGestion}&a=confirmar`, cancelar: `${base}/api/cita?t=${c.tokenGestion}&a=cancelar`, reprogramar: puedeReprogramar(c, consultorio).ok ? `${base}/?c=${c.tokenGestion}&r=1` : null, horas: consultorio.reprogramarHastaHoras, limite: limiteTxt })
+          : correo.correoRecordatorio12(datos, { confirmar: limiteTxt ? `${base}/api/cita?t=${c.tokenGestion}&a=confirmar` : null, limite: limiteTxt });
         await correo.enviar({ para: info.correo, nombre: 'Consultorio', asunto: `Recordatorio: tu cita es ${datos.cuandoRelativo}`, html });
         enviado = true;
       } catch (e) { res.errores.push(`${c.codigo} correo: ${e.message}`); }
@@ -121,15 +131,24 @@ async function enviarRecordatorios(db, req) {
             }
             return watextos.enviar(db, 'aviso', info.celularWa, valores12, { token: info.token });
           };
+          const respuestas = ['confirmar', 'reprogramar', 'cancelar'].map((a) => `${a}.${d.id}.${firma(d.id, 'wa-' + a)}`);
+          // Con hora límite: versión con botones que dice hasta cuándo confirmar. Si Meta aún no la aprueba, la de siempre
+          // (y como no lleva la hora límite, esa cita no se libera sola).
+          let llevaLimite = false;
+          const conHoraLimite = async (k) => {
+            if (!conLimite) return null;
+            try { const m = await watextos.enviar(db, k, info.celularWa, { ...valores, limite: limiteTxt }, { token: info.token, respuestas }); llevaLimite = true; return m; }
+            catch (e) { if (!e.sinAprobar) throw e; return null; }
+          };
           const msj = envio.botones
-            ? await watextos.enviar(db, 'recordatorio', info.celularWa, valores, { token: info.token, respuestas: ['confirmar', 'reprogramar', 'cancelar'].map((a) => `${a}.${d.id}.${firma(d.id, 'wa-' + a)}`) })
-            : await aviso12();
+            ? (await conHoraLimite('recordatorioLimite')) || await watextos.enviar(db, 'recordatorio', info.celularWa, valores, { token: info.token, respuestas })
+            : (await conHoraLimite('avisoConfirmar')) || await aviso12();
           // Si la paciente escribió en las últimas 24 h, WhatsApp deja mandarle texto libre: van las indicaciones completas.
-          const completas = !envio.botones && indicacionesCompletas(info, consultorio, { conGeneral: false });
+          const completas = !envio.botones && !llevaLimite && indicacionesCompletas(info, consultorio, { conGeneral: false });
           if (completas && await ventanaAbierta(db, info.celularWa)) {
             await wa.enviarTexto(wa.numero(info.celularWa), completas).catch((e) => res.errores.push(`${c.codigo} indicaciones: ${e.message}`));
           }
-          await anotarMensaje(db, msj, d.id, 'recordatorio');
+          await anotarMensaje(db, msj, d.id, 'recordatorio', { limite: llevaLimite });
           enviado = true;
         } catch (e) { res.errores.push(`${c.codigo} WhatsApp: ${e.message}`); }
       }
@@ -146,4 +165,4 @@ async function enviarRecordatorios(db, req) {
   return res;
 }
 
-module.exports = { enviarRecordatorios, momento12, relativo, indicacionesEnLinea, indicacionesCompletas, ventanaAbierta };
+module.exports = { limiteDe, enviarRecordatorios, momento12, relativo, indicacionesEnLinea, indicacionesCompletas, ventanaAbierta };

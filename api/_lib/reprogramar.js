@@ -66,7 +66,7 @@ async function reprogramar(db, d, fecha, hora, { req } = {}) {
       inicio: ts(inicio), fin: ts(fin), eg,
       reprogramaciones: (c.reprogramaciones || 0) + 1,
       reprogramadaEn: marca, inicioAnterior: c.inicio,
-      recordatorios: {}, asistencia: admin.firestore.FieldValue.delete(),
+      recordatorios: {}, asistencia: admin.firestore.FieldValue.delete(), limiteEntregado: admin.firestore.FieldValue.delete(),
     });
     return c.inicio.toMillis();
   });

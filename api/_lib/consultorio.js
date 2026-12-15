@@ -24,7 +24,12 @@ const PREDETERMINADO = {
     { id: 'r24', activo: true, horas: 24, correo: true, whatsapp: true, botones: true },
     { id: 'r12', activo: true, horas: 12, correo: true, whatsapp: true, botones: false },
   ],
-  silencio: { desde: 21, hasta: 7 }, // no enviar entre las 21:00 y las 07:00
+  silencio: { desde: 22, hasta: 6 }, // no enviar entre las 22:00 y las 06:00
+  // Si la paciente no confirma su asistencia hasta estas horas antes, la hora se libera (0 = no liberar).
+  // Solo en citas pagadas después de activarlo (cita.reglaLimite) y si le llegó un WhatsApp con la hora límite.
+  liberarHoras: 8,
+  // WhatsApp al doctor cuando una paciente cancela o cuando se libera una hora (sale del número de avisos).
+  avisoDoctor: { celular: '970472115', cancelaciones: true, liberadas: true },
   reprogramarHastaHoras: 12,  // la paciente puede cambiar su cita (una vez) hasta estas horas antes
   whatsappActivo: false,      // avisos por WhatsApp (se activa en el panel cuando Meta aprueba los mensajes)
 };
@@ -101,6 +106,17 @@ function validarConsultorio(b) {
     if (![6, 12, 24, 48].includes(h)) return { error: 'Elige hasta cuántas horas antes se puede reprogramar.' };
     datos.reprogramarHastaHoras = h;
   }
+  if (b.liberarHoras !== undefined) {
+    const h = Number(b.liberarHoras);
+    if (![0, 6, 8, 12].includes(h)) return { error: 'Elige hasta cuántas horas antes debe confirmar la paciente.' };
+    datos.liberarHoras = h;
+  }
+  if (b.avisoDoctor !== undefined) {
+    const a = b.avisoDoctor || {};
+    const celular = txt(a.celular, 20).replace(/\D/g, '').replace(/^51(?=9\d{8}$)/, '');
+    if (celular && !/^9\d{8}$/.test(celular)) return { error: 'El celular para tus avisos debe tener 9 dígitos y empezar con 9.' };
+    datos.avisoDoctor = { celular, cancelaciones: !!a.cancelaciones, liberadas: !!a.liberadas };
+  }
   if (b.whatsappActivo !== undefined) datos.whatsappActivo = b.whatsappActivo === true;
   if (b.qrPago !== undefined) {
     if (b.qrPago === null) datos.qrPago = null;
@@ -121,10 +137,16 @@ const publico = (c) => ({
   referencia: c.referencia, mapsUrl: c.mapsUrl, whatsapp: c.whatsapp, textoGeneral: c.textoGeneral,
 });
 
+// Regla de cancelación + la de confirmar asistencia (si está activa). La acepta la paciente antes de pagar.
+const liberarActivo = (c) => Number(c.liberarHoras) > 0 && !!c.whatsappActivo;
+const politicaCompleta = (c) => c.politicaCancelacion + (liberarActivo(c)
+  ? `\n\nTe pediremos *confirmar tu asistencia* por WhatsApp. Si no confirmas hasta ${Number(c.liberarHoras)} horas antes de tu cita, tu hora se liberará y el abono no se devuelve.`
+  : '');
+
 // Lo que ve la paciente para pagar.
 const pagoPublico = (c) => ({
   qr: c.qrPago || QR_PREDETERMINADO, nombre: c.pagoNombre, celular: c.pagoCelular || '',
-  politica: c.politicaCancelacion, porcentaje: c.abonoPorcentaje,
+  politica: politicaCompleta(c), porcentaje: c.abonoPorcentaje,
 });
 
-module.exports = { HORAS_RECORDATORIO, PREDETERMINADO, leerConsultorio, validarConsultorio, publico, pagoPublico, calcularAbono };
+module.exports = { liberarActivo, politicaCompleta, HORAS_RECORDATORIO, PREDETERMINADO, leerConsultorio, validarConsultorio, publico, pagoPublico, calcularAbono };
