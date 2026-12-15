@@ -194,6 +194,8 @@ async function entrante(db, m, contacto, perfil, citaId) {
   await ref.set({
     contacto, numero: nueve(contacto) || d.numero || null, perfil: (perfil && String(perfil).slice(0, 60)) || d.perfil || null,
     pacienteId: pacienteId || null, ultimoTexto: resumen(c), ultimoDe: 'paciente', ultimoEn: ts(ahora), ultimoEntranteEn: ts(ahora),
+    // Si estaba archivada y vuelve a escribir, regresa sola a la lista (con su historial).
+    archivadaEn: admin.firestore.FieldValue.delete(),
     ...(porLeer ? { noLeidos: admin.firestore.FieldValue.increment(1), porLeerDesde: d.noLeidos ? d.porLeerDesde || ts(ahora) : ts(ahora) } : {}),
   }, { merge: true });
   return { id, porLeer };
@@ -312,10 +314,10 @@ async function listar(db) {
     return {
       id: d.id, nombre: nombreDe(p) || c.perfil || null, numero: c.numero || (p && p.celular ? '51' + p.celular : null),
       paciente: !!p, ultimoTexto: c.ultimoTexto || '', ultimoDe: c.ultimoDe || '', ultimoEn: ms(c.ultimoEn),
-      noLeidos: Number(c.noLeidos) || 0, abierta: ms(c.ultimoEntranteEn) + VENTANA > ahora,
+      noLeidos: Number(c.noLeidos) || 0, abierta: ms(c.ultimoEntranteEn) + VENTANA > ahora, archivada: !!c.archivadaEn,
     };
   });
-  return { chats, noLeidos: chats.reduce((n, c) => n + c.noLeidos, 0), activa: !!cfg.activa };
+  return { chats, noLeidos: chats.filter((c) => !c.archivada).reduce((n, c) => n + c.noLeidos, 0), activa: !!cfg.activa };
 }
 
 async function ver(db, id) {
@@ -340,11 +342,36 @@ async function ver(db, id) {
   const r = tpl.plantillas.retomar;
   return {
     id, nombre: nombreDe(p) || c.perfil || null, perfil: c.perfil || null, numero: c.numero || (p && p.celular ? '51' + p.celular : null),
-    pacienteId: p ? c.pacienteId : null, proxima, ventanaHasta: ms(c.ultimoEntranteEn) + VENTANA,
+    pacienteId: p ? c.pacienteId : null, proxima, ventanaHasta: ms(c.ultimoEntranteEn) + VENTANA, archivada: !!c.archivadaEn,
     mensajes: msjs.docs.reverse().map((d) => { const m = d.data(); return { id: d.id, de: m.de, tipo: m.tipo, texto: m.texto || '', media: m.media ? { mime: m.media.mime, nombre: m.media.nombre } : null, en: ms(m.en), estado: m.estado || null, por: m.por || null }; }),
     rapidas: cfg.rapidas.map((x) => ({ titulo: x.titulo, texto: llenar(x.texto, cfg, consultorio) })),
     retomar: { texto: (r && r.activa && r.activa.texto) || watextos.PLANTILLAS.retomar.texto, aprobado: !!(r && r.activa) },
   };
+}
+
+// "Ya la atendí": sale de la lista (no se borra). archivada:false la devuelve.
+async function archivar(db, id, archivada = true) {
+  const ref = db.doc(`waChats/${id}`);
+  if (!(await ref.get()).exists) return { error: 'Esta conversación ya no existe.' };
+  await ref.update(archivada ? { archivadaEn: ts(Date.now()), noLeidos: 0, porLeerDesde: null } : { archivadaEn: admin.firestore.FieldValue.delete() });
+  return { ok: true };
+}
+
+// Borra del panel la conversación completa (mensajes y fotos). En el WhatsApp de la paciente sigue igual;
+// sus citas y su ficha no se tocan. Si vuelve a escribir, empieza una conversación nueva.
+async function borrar(db, id) {
+  const ref = db.doc(`waChats/${id}`);
+  if (!(await ref.get()).exists) return { ok: true };
+  for (;;) {
+    const lote = await ref.collection('mensajes').limit(400).get();
+    if (lote.empty) break;
+    const b = db.batch();
+    lote.docs.forEach((d) => b.delete(d.ref));
+    await b.commit();
+    if (lote.size < 400) break;
+  }
+  await ref.delete();
+  return { ok: true };
 }
 
 async function marcarLeido(db, id) {
@@ -371,5 +398,5 @@ async function vistaConfig(db) {
 
 module.exports = {
   PREDETERMINADO, FRECUENCIAS, VENTANA, leerConfig, guardarConfig, validar, abierto, horarioTexto, llenar, chatId, leerContenido,
-  entrante, anotarSaliente, responder, retomar, respuestaAutomatica, avisar, listar, ver, marcarLeido, media, vistaConfig,
+  entrante, anotarSaliente, responder, retomar, respuestaAutomatica, avisar, listar, ver, marcarLeido, archivar, borrar, media, vistaConfig,
 };

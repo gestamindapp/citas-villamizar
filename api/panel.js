@@ -13,7 +13,7 @@
 // POST {accion:'whatsapp', op:'plantilla', clave, texto}  → nueva versión del mensaje automático (Meta la revisa)
 // POST {accion:'whatsapp', op:'respuesta', clave, texto}  → respuesta libre (cambia al instante)
 // GET  ?vista=bandeja · ?vista=chat&id=… · ?vista=media&id=…&msg=… · ?vista=bandeja-config → Bandeja de mensajes (Módulo 6)
-// POST {accion:'bandeja', op:'responder'|'retomar'|'leido', id, texto?} · {accion:'bandeja', op:'config', datos}
+// POST {accion:'bandeja', op:'responder'|'retomar'|'leido'|'borrar', id, texto?} · {op:'archivar', id, archivada?:false} · {accion:'bandeja', op:'config', datos}
 // GET  ?mes=AAAA-MM                 → feriados del mes (con su estado) + bloqueos vigentes
 // POST {accion:'bloquear', desde, hasta, motivo, horaDesde?, horaHasta?, forzar?} → días completos o esas horas cada día
 // POST {accion:'feriado', fecha, cerrado:true|false}
@@ -433,6 +433,10 @@ module.exports = async (req, res) => {
       const id = bandeja.chatId(body.id);
       if (!id || id !== String(body.id)) return res.status(400).json({ ok: false, error: 'Falta la conversación.' });
       if (body.op === 'leido') { await bandeja.marcarLeido(db, id); return res.status(200).json({ ok: true }); }
+      if (body.op === 'archivar' || body.op === 'borrar') {
+        const r = body.op === 'borrar' ? await bandeja.borrar(db, id) : await bandeja.archivar(db, id, body.archivada !== false);
+        return r.error ? res.status(404).json({ ok: false, error: r.error }) : res.status(200).json({ ok: true });
+      }
       if (body.op === 'responder' || body.op === 'retomar') {
         let r;
         try { r = body.op === 'responder' ? await bandeja.responder(db, id, body.texto) : await bandeja.retomar(db, id); }

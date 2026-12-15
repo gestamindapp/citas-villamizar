@@ -221,11 +221,14 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
     <div id="tab-msj" hidden>
       <div id="msjLista">
         <p class="choque" id="msjApagada" hidden style="margin:0 0 14px">La bandeja está apagada: los mensajes se guardan aquí, pero las pacientes no reciben "te respondemos pronto" y a ti no te llega el aviso. <button type="button" class="enl" data-ir-bandeja>Activarla</button></p>
+        <p class="msg ok" id="msjDeshacer" hidden>Conversación archivada. <button type="button" class="enl" id="msjDeshacerBtn" style="float:right">Deshacer</button></p>
+        <p class="grupo" id="msjTitArch" hidden style="margin-top:0">Archivadas</p>
         <section class="card">
           <label class="campo" for="msjBuscar">Buscar por nombre o número</label>
           <input id="msjBuscar" type="search" placeholder="Ej. María o 987…" autocomplete="off">
         </section>
         <div id="msjChats"><p class="vacio">Cargando…</p></div>
+        <button type="button" class="btn2" id="msjVerArch" style="width:100%;margin-top:4px" hidden></button>
         <p class="vacio" style="margin-top:12px;font-size:13px">Lo que escriben las pacientes al 940 828 428. Se actualiza solo. <button type="button" class="enl" data-ir-bandeja>Ajustes de la bandeja</button></p>
       </div>
       <div id="msjChat" hidden>
@@ -252,6 +255,20 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
           <div class="plantillaw" id="mcRetomarTxt"></div>
           <button type="button" class="btn" id="mcRetomar">Enviar mensaje para retomar</button>
           <p class="vacio" id="mcRetomarNota" style="font-size:13px;margin-top:6px">Cuesta alrededor de S/ 0.10.</p>
+        </section>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button type="button" class="btn2" id="mcArchivar" style="width:100%;padding:12px">✓ Ya la atendí (archivar)</button>
+          <button type="button" class="quitar" id="mcBorrar" style="width:100%;padding:12px">Borrar conversación</button>
+        </div>
+        <p class="vacio" id="mcArchNota" style="font-size:13px;margin-top:8px">"Ya la atendí" la quita de la lista. Si la paciente vuelve a escribir, regresa sola arriba con su historial.</p>
+        <section class="card" id="mcBorrarCaja" hidden style="border-color:#F1C9C9;margin-top:12px">
+          <p style="margin:0 0 8px;font:600 16px Poppins,sans-serif" id="mcBorrarTit"></p>
+          <p style="margin:0 0 6px;font-size:14px">Se borran del panel todos sus mensajes y fotos. <strong>No se puede deshacer.</strong></p>
+          <p class="vacio" style="font-size:13px;margin:0 0 12px">En el WhatsApp de la paciente su conversación sigue igual. Sus citas y su ficha no se tocan. Si vuelve a escribir, empieza una conversación nueva.</p>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn2" id="mcBorrarNo" style="flex:1">Cancelar</button>
+            <button type="button" class="btn" id="mcBorrarSi" style="flex:1;background:var(--red)">Sí, borrar</button>
+          </div>
         </section>
       </div>
     </div>
@@ -2103,7 +2120,7 @@ $('ceroSi').onclick = async () => {
 };
 
 // ---------- Mensajes (bandeja del 940) ----------
-let msjDatos = null, chatAbierto = null, chatFirma = '';
+let msjDatos = null, chatAbierto = null, chatFirma = '', verArch = false, chatActual = null;
 const horaMsj = (ms) => { const d = new Date(ms - 5 * 3600000), h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`; };
 function cuandoMsj(ms) {
   const dia = (x) => new Date(x - 5 * 3600000).toISOString().slice(0, 10);
@@ -2129,9 +2146,14 @@ function pintarChats() {
   if (!msjDatos) return;
   const q = $('msjBuscar').value.trim().toLowerCase();
   const dig = q.replace(/\D/g, '');
-  const lista = msjDatos.chats.filter((c) => !q || String(c.nombre || '').toLowerCase().includes(q) || (dig.length >= 3 && String(c.numero || '').includes(dig)));
+  const base = msjDatos.chats.filter((c) => !!c.archivada === verArch);
+  const nArch = msjDatos.chats.filter((c) => c.archivada).length;
+  $('msjTitArch').hidden = !verArch;
+  $('msjVerArch').hidden = !verArch && !nArch;
+  $('msjVerArch').textContent = verArch ? '‹ Volver a los mensajes' : `Ver archivadas (${nArch})`;
+  const lista = base.filter((c) => !q || String(c.nombre || '').toLowerCase().includes(q) || (dig.length >= 3 && String(c.numero || '').includes(dig)));
   const cont = $('msjChats');
-  if (!msjDatos.chats.length) return cont.replaceChildren(el('p', 'vacio', 'Todavía no hay mensajes. Aquí aparecerá lo que las pacientes escriban al 940 828 428.'));
+  if (!base.length) return cont.replaceChildren(el('p', 'vacio', verArch ? 'No hay conversaciones archivadas.' : msjDatos.chats.length ? 'No hay conversaciones pendientes: todas están archivadas.' : 'Todavía no hay mensajes. Aquí aparecerá lo que las pacientes escriban al 940 828 428.'));
   if (!lista.length) return cont.replaceChildren(el('p', 'vacio', 'No hay conversaciones con ese nombre o número.'));
   cont.replaceChildren(...lista.map((c) => {
     const b = el('button', 'chatf' + (c.noLeidos ? ' nuevo' : '')); b.type = 'button';
@@ -2149,8 +2171,50 @@ function pintarChats() {
   }));
 }
 $('msjBuscar').oninput = pintarChats;
+$('msjVerArch').onclick = () => { verArch = !verArch; $('msjDeshacer').hidden = true; pintarChats(); window.scrollTo(0, 0); };
+let deshacerId = null;
+$('msjDeshacerBtn').onclick = async () => {
+  if (!deshacerId) return;
+  $('msjDeshacer').hidden = true;
+  try { await api('POST', { accion: 'bandeja', op: 'archivar', id: deshacerId, archivada: false }); await cargarMensajes(); } catch (e) { aviso(e.message, 'err'); }
+  deshacerId = null;
+};
+function volverALista() { chatAbierto = null; verMsj('lista'); window.scrollTo(0, 0); return cargarMensajes(); }
+$('mcArchivar').onclick = async () => {
+  if (!chatActual) return;
+  const id = chatActual.id, archivar = !chatActual.archivada;
+  $('mcArchivar').disabled = true;
+  try {
+    await api('POST', { accion: 'bandeja', op: 'archivar', id, archivada: archivar });
+    if (archivar) {
+      verArch = false; deshacerId = id;
+      $('msjDeshacer').hidden = false;
+      clearTimeout(volverALista.t); volverALista.t = setTimeout(() => { $('msjDeshacer').hidden = true; deshacerId = null; }, 10000);
+    } else aviso('Conversación devuelta a la lista.', 'ok');
+    await volverALista();
+  } catch (e) { aviso(e.message, 'err'); }
+  $('mcArchivar').disabled = false;
+};
+$('mcBorrar').onclick = () => {
+  if (!chatActual) return;
+  $('mcBorrarTit').textContent = `¿Borrar la conversación con ${chatActual.nombre || numTxt(chatActual.numero) || 'esta persona'}?`;
+  $('mcBorrarCaja').hidden = false;
+  $('mcBorrarCaja').scrollIntoView({ behavior: 'smooth' });
+};
+$('mcBorrarNo').onclick = () => { $('mcBorrarCaja').hidden = true; };
+$('mcBorrarSi').onclick = async () => {
+  if (!chatActual) return;
+  $('mcBorrarSi').disabled = true;
+  try {
+    await api('POST', { accion: 'bandeja', op: 'borrar', id: chatActual.id });
+    $('mcBorrarCaja').hidden = true; $('msjDeshacer').hidden = true; verArch = false;
+    await volverALista();
+    aviso('Conversación borrada.', 'ok');
+  } catch (e) { aviso(e.message, 'err'); }
+  $('mcBorrarSi').disabled = false;
+};
 function verMsj(cual) { $('msjLista').hidden = cual !== 'lista'; $('msjChat').hidden = cual !== 'chat'; }
-$('msjVolver').onclick = () => { chatAbierto = null; verMsj('lista'); cargarMensajes().catch((e) => aviso(e.message, 'err')); };
+$('msjVolver').onclick = () => { volverALista().catch((e) => aviso(e.message, 'err')); };
 document.querySelectorAll('[data-ir-bandeja]').forEach((b) => { b.onclick = () => { document.querySelector('#tabs [data-tab=wa]').click(); setTimeout(() => $('waBandeja').scrollIntoView({ behavior: 'smooth' }), 300); }; });
 
 async function abrirChat(id) {
@@ -2173,9 +2237,13 @@ const ESTADO_MSJ = { enviado: '✓', sent: '✓', delivered: '✓✓', read: '�
 const MEDIA_TXT = { imagen: 'Ver foto', audio: 'Escuchar audio', documento: 'Abrir documento', video: 'Ver video' };
 // Devuelve true si algo cambió (para no repintar mientras escribes).
 function pintarChat(c, forzar) {
-  const firma = JSON.stringify([c.mensajes.map((m) => [m.id, m.estado]), c.ventanaHasta, c.proxima]);
+  const firma = JSON.stringify([c.mensajes.map((m) => [m.id, m.estado]), c.ventanaHasta, c.proxima, c.archivada]);
   if (!forzar && firma === chatFirma) return false;
   chatFirma = firma;
+  chatActual = c;
+  if (forzar) $('mcBorrarCaja').hidden = true;
+  $('mcArchivar').textContent = c.archivada ? 'Devolver a la lista' : '✓ Ya la atendí (archivar)';
+  $('mcArchNota').hidden = !!c.archivada;
   $('mcNombre').textContent = c.nombre || numTxt(c.numero) || 'Sin nombre';
   $('mcNumero').textContent = [c.nombre ? numTxt(c.numero) : '', c.pacienteId ? '' : c.perfil ? 'No registrada · nombre en WhatsApp' : 'No registrada'].filter(Boolean).join(' · ');
   $('mcCitas').hidden = !c.pacienteId;
@@ -2353,7 +2421,7 @@ document.querySelectorAll('#tabs button').forEach((b) => {
     if (b.dataset.tab === 'citas') cargarCitas().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'cons') cargarConsultorio().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'wa') cargarWhatsapp().then(cargarBandeja).catch((e) => aviso(e.message, 'err'));
-    if (b.dataset.tab === 'msj') { chatAbierto = null; verMsj('lista'); cargarMensajes().catch((e) => aviso(e.message, 'err')); }
+    if (b.dataset.tab === 'msj') { chatAbierto = null; verArch = false; $('msjDeshacer').hidden = true; verMsj('lista'); cargarMensajes().catch((e) => aviso(e.message, 'err')); }
     sessionStorage.setItem('tabPanel', b.dataset.tab);
   };
 });
