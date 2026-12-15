@@ -137,9 +137,6 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .sw-ch:has(input:checked){border-color:var(--blue-deep);background:var(--mist)}
 .ordFila{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .ordFila:first-child{border-top:0}
-.ordFila .flechas{display:flex;flex-direction:column;gap:2px;flex-shrink:0}
-.ordFila .flechas button{width:40px;height:26px;border-radius:7px;border:1.5px solid var(--line);background:#fff;color:var(--blue-deep);font-size:12px;cursor:pointer;padding:0}
-.ordFila .flechas button:disabled{opacity:.35;cursor:default}
 .ordFila .abrir{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;font:inherit;color:inherit;cursor:pointer}
 .ordFila .abrir strong{display:block;font-size:15px;line-height:1.3}
 .ordFila .abrir small{display:block;color:var(--soft);font-size:13px}
@@ -160,6 +157,13 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .prev{background:var(--mist)}
 .prev.cuad{width:56px;height:56px;border-radius:12px}
 .prev.redondo{width:52px;height:52px;border-radius:50%}
+.revisada{display:block;width:100%;margin-top:10px;min-height:44px;border-radius:10px;border:1.5px solid var(--blue-deep);background:#fff;color:var(--blue-deep);font:700 14px Mulish,sans-serif;cursor:pointer}
+.revisada:disabled{opacity:.6}
+.msg .deshacer{float:right;border:0;background:none;padding:0 0 0 10px;font:700 14px Mulish,sans-serif;color:var(--blue-deep);text-decoration:underline;cursor:pointer}
+.agarre{flex-shrink:0;width:40px;height:44px;border-radius:8px;border:0;background:#EEF3F5;color:var(--blue-deep);font-size:20px;cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;padding:0}
+.arrastrando{position:relative;z-index:5;background:#EAF3F6!important;border-radius:10px;box-shadow:0 8px 20px rgba(30,60,70,.18);outline:2px solid var(--blue-deep)}
+.arrastrando .agarre{cursor:grabbing}
+body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -285,7 +289,7 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
       <div id="sv-inicio">
         <section class="card">
           <p class="titulo">Categorías</p>
-          <p class="ayuda" style="margin-top:-6px">En este orden las ve la paciente. Cada una tiene su enlace para enviar por WhatsApp.</p>
+          <p class="ayuda" style="margin-top:-6px">En este orden las ve la paciente (arrastra ⠿ para cambiarlo). Cada una tiene su enlace para enviar por WhatsApp.</p>
           <div id="catLista"></div>
           <button type="button" class="btn2" id="catNueva" style="width:100%;border-style:dashed;margin-top:10px">+ Nueva categoría</button>
         </section>
@@ -299,7 +303,7 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
           <p class="titulo">Servicios</p>
           <label class="campo" for="svCat">Ver categoría</label>
           <select id="svCat"></select>
-          <p class="ayuda" style="margin-top:8px">Ordénalos con ▲ ▼: así los verá la paciente. Toca un servicio para editarlo.</p>
+          <p class="ayuda" style="margin-top:8px">Mantén presionado ⠿ y arrastra para ordenarlos: así los verá la paciente. Toca un servicio para editarlo.</p>
           <div id="svFilas"></div>
           <button type="button" class="btn2" id="svNuevo" style="width:100%;border-style:dashed;margin-top:10px">+ Agregar servicio</button>
         </section>
@@ -888,10 +892,12 @@ function tarjetaCita(c, ahora) {
       acc.append(boton('si', 'Recuperar cita', () => recuperar(c), true));
       t.append(acc);
     }
+    t.append(botonRevisada(c));
     return t;
   }
   if (c.estado === 'cancelada') {
     t.append(el('p', 's', c.abonoAFavor ? `S/ ${c.abonoAFavor} quedan a favor para su próxima cita · hora liberada` : 'Canceló con menos de 24 h: el abono no se devuelve · hora liberada'));
+    t.append(botonRevisada(c));
     return t;
   }
 
@@ -948,8 +954,34 @@ function tarjetaCita(c, ahora) {
   if (c.estado !== 'confirmada') acc.append(boton('si', c.estado === 'vencida' ? 'Confirmar igual' : 'Confirmar sin abono', () => accion('confirmar', c), true));
   acc.append(boton('no', 'Cancelar', () => accion('cancelar', c), true));
   t.append(acc);
+  if (c.estado === 'vencida') t.append(botonRevisada(c));
   t.dataset.id = c.id;
   return t;
+}
+
+// "Ya la revisé": quita la cita de la lista (no la borra: su saldo a favor e historial siguen). Con Deshacer.
+function botonRevisada(c) {
+  const b = el('button', 'revisada', '✓ Ya la revisé · quitar de la lista'); b.type = 'button';
+  b.onclick = async () => {
+    b.disabled = true;
+    try {
+      await api('POST', { accion: 'archivar', id: c.id });
+      await cargarCitas();
+      avisoDeshacer(`Cita de ${c.nombre.split(' ')[0] || 'la paciente'} quitada de la lista.`, async () => {
+        await api('POST', { accion: 'archivar', id: c.id, archivada: false });
+        await cargarCitas();
+        aviso('Listo, la cita volvió a la lista.', 'ok');
+      });
+    } catch (e) { aviso(e.message, 'err'); b.disabled = false; }
+  };
+  return b;
+}
+function avisoDeshacer(texto, fn) {
+  const m = $('msg'); m.className = 'msg ok'; m.hidden = false;
+  const d = el('button', 'deshacer', 'Deshacer'); d.type = 'button';
+  d.onclick = async () => { d.disabled = true; try { await fn(); } catch (e) { aviso(e.message, 'err'); } };
+  m.replaceChildren(el('span', null, texto), d);
+  clearTimeout(aviso.t); aviso.t = setTimeout(() => { m.hidden = true; }, 10000);
 }
 
 // Mensaje de confirmación para la paciente (se abre en WhatsApp; el doctor solo toca Enviar)
@@ -1307,12 +1339,41 @@ function verSv(id) {
 }
 document.querySelectorAll('.sv-volver').forEach((b) => { b.onclick = () => verSv('sv-inicio'); });
 
-function flechas(i, total, mover) {
-  const f = el('div', 'flechas');
-  const sube = el('button', null, '▲'); sube.type = 'button'; sube.setAttribute('aria-label', 'Subir'); sube.disabled = i === 0; sube.onclick = () => mover(i, i - 1);
-  const baja = el('button', null, '▼'); baja.type = 'button'; baja.setAttribute('aria-label', 'Bajar'); baja.disabled = i === total - 1; baja.onclick = () => mover(i, i + 1);
-  f.append(sube, baja);
-  return f;
+// Agarrador ⠿: se mantiene presionado y se arrastra la fila a su lugar (mouse o dedo). Al soltar, alSoltar(ids en el nuevo orden).
+function agarre(contenedor, alSoltar) {
+  const h = el('button', 'agarre', '⠿'); h.type = 'button'; h.setAttribute('aria-label', 'Arrastrar para ordenar'); h.title = 'Arrastra para ordenar';
+  h.onpointerdown = (e) => {
+    const fila = h.closest('[data-id]');
+    if (!fila) return;
+    e.preventDefault(); // sin setPointerCapture: al mover la fila en la página se perdería; se escucha en window
+    const antes = [...contenedor.querySelectorAll(':scope > [data-id]')].map((x) => x.dataset.id).join();
+    fila.classList.add('arrastrando'); document.body.classList.add('arrastrandoAlgo');
+    const y0 = e.clientY; let y = e.clientY, giro = null, movido = false;
+    const mover = () => {
+      const filas = [...contenedor.querySelectorAll(':scope > [data-id]')];
+      for (const o of filas) {
+        if (o === fila) continue;
+        const r = o.getBoundingClientRect();
+        if (y > r.top && y < r.bottom) { if (y < r.top + r.height / 2) o.before(fila); else o.after(fila); break; }
+      }
+    };
+    const desplazar = () => { // cerca del borde de la pantalla, la página se mueve sola
+      const borde = 70;
+      if (movido) { if (y < borde) window.scrollBy(0, -12); else if (y > innerHeight - borde) window.scrollBy(0, 12); mover(); } giro = requestAnimationFrame(desplazar);
+    };
+    giro = requestAnimationFrame(desplazar);
+    const alMover = (ev) => { if (ev.pointerId !== e.pointerId) return; y = ev.clientY; if (Math.abs(y - y0) > 6) movido = true; if (movido) ev.preventDefault(); };
+    const alSoltarDedo = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      cancelAnimationFrame(giro);
+      window.removeEventListener('pointermove', alMover); window.removeEventListener('pointerup', alSoltarDedo); window.removeEventListener('pointercancel', alSoltarDedo);
+      fila.classList.remove('arrastrando'); document.body.classList.remove('arrastrandoAlgo');
+      const ids = [...contenedor.querySelectorAll(':scope > [data-id]')].map((x) => x.dataset.id);
+      if (ids.join() !== antes) alSoltar(ids);
+    };
+    window.addEventListener('pointermove', alMover, { passive: false }); window.addEventListener('pointerup', alSoltarDedo); window.addEventListener('pointercancel', alSoltarDedo);
+  };
+  return h;
 }
 function filaEnlace(nombre, url) {
   const m = el('div', 'minis');
@@ -1330,15 +1391,15 @@ function pintarInicio() {
   // Categorías
   const cats = cat.categorias;
   $('catLista').replaceChildren(...cats.map((c, i) => {
-    const caja = el('div');
-    const fila = el('div', 'ordFila');
+    const caja = el('div'); caja.dataset.id = c.id; caja.style.borderTop = i ? '1px solid var(--line)' : '0'; caja.style.padding = '0 0 8px';
+    const fila = el('div', 'ordFila'); fila.style.borderTop = '0';
     const n = cat.servicios.filter((s) => s.categoria === c.id && s.activo).length;
     const abrir = el('button', 'abrir'); abrir.type = 'button';
     abrir.append(el('strong', null, c.nombre), el('small', null, `${n} servicio${n === 1 ? '' : 's'} visibles · Editar`), el('small', 'enl', urlDe('c', c.corto).replace(/^https?:\/\//, '')));
     abrir.onclick = () => abrirCategoria(c.id);
-    fila.append(flechas(i, cats.length, (de, a) => {
-      const [x] = cats.splice(de, 1); cats.splice(a, 0, x); pintarInicio();
-      guardarOrden('ordenar-categorias', { ids: cats.map((y) => y.id) });
+    fila.append(agarre($('catLista'), (ids) => {
+      cat.categorias = ids.map((id) => cats.find((y) => y.id === id)); pintarInicio();
+      guardarOrden('ordenar-categorias', { ids });
     }), abrir);
     caja.append(fila, filaEnlace(c.nombre, urlDe('c', c.corto)));
     return caja;
@@ -1367,16 +1428,15 @@ function pintarFilas() {
   const id = $('svCat').value;
   const lista = deCategoria(id);
   $('svFilas').replaceChildren(...(lista.length ? lista.map((s, i) => {
-    const fila = el('div', 'ordFila' + (s.activo ? '' : ' pausado'));
+    const fila = el('div', 'ordFila' + (s.activo ? '' : ' pausado')); fila.dataset.id = s.id;
     const abrir = el('button', 'abrir'); abrir.type = 'button';
     const extra = [s.precio == null ? 'a consultar' : 'S/ ' + s.precio, `${s.duracionMin} min`, s.sinConsulta && 'sin consulta', !s.activo && 'PAUSADO'].filter(Boolean).join(' · ');
     abrir.append(el('strong', null, s.nombre), el('small', null, extra));
     abrir.onclick = () => abrirServicio(s.id);
-    fila.append(flechas(i, lista.length, (de, a) => {
-      const [x] = lista.splice(de, 1); lista.splice(a, 0, x);
-      lista.forEach((y, k) => { y.orden = k + 1; });
+    fila.append(agarre($('svFilas'), (ids) => {
+      ids.forEach((x, k) => { const y = cat.servicios.find((z) => z.id === x); if (y) y.orden = k + 1; });
       pintarFilas();
-      guardarOrden('ordenar-servicios', { categoria: id, ids: lista.map((y) => y.id) });
+      guardarOrden('ordenar-servicios', { categoria: id, ids });
     }), abrir);
     return fila;
   }) : [el('p', 'vacio', 'Esta categoría no tiene servicios.')]));

@@ -2,7 +2,7 @@
 // GET  ?vista=citas                 → citas de hoy en adelante
 // GET  ?vista=consultorio           → datos del consultorio
 // GET  ?vista=captura&id=…         → captura del abono de una cita
-// POST {accion:'confirmar'|'cancelar'|'avisada', id}
+// POST {accion:'confirmar'|'cancelar'|'avisada', id} · {accion:'archivar', id, archivada?:false} → quitar de la lista (o devolver) una cancelada/vencida
 // POST {accion:'corto', id, corto} → palabra del enlace corto del servicio (/s/<palabra>)
 // GET  ?vista=servicios → categorías, servicios y grupos · POST {accion:'catalogo', op, …} → editarlos (ver _lib/catalogo.js)
 // POST {accion:'asistira', id}  → la paciente confirmó por otro medio · {accion:'recuperar', id} → devuelve una hora liberada
@@ -260,6 +260,19 @@ module.exports = async (req, res) => {
     }
 
     // El doctor tocó "Enviar confirmación por WhatsApp": se anota la hora para saber a quién ya se avisó.
+    // "Ya la revisé": quita de la lista una cita cancelada, liberada o vencida (no la borra; {archivada:false} la devuelve).
+    if (body.accion === 'archivar') {
+      if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
+      const ref = db.doc(`citas/${body.id}`);
+      const snap = await ref.get();
+      if (!snap.exists) return res.status(404).json({ ok: false, error: 'La cita ya no existe.' });
+      const c = snap.data();
+      const vencida = c.estado === 'pendiente' && !agenda.ocupa(c, Date.now());
+      if (body.archivada !== false && c.estado !== 'cancelada' && !vencida) return res.status(409).json({ ok: false, error: 'Solo se pueden quitar de la lista las citas canceladas o vencidas.' });
+      await ref.update({ archivadaEn: body.archivada === false ? admin.firestore.FieldValue.delete() : admin.firestore.FieldValue.serverTimestamp() });
+      return res.status(200).json({ ok: true });
+    }
+
     if (body.accion === 'avisada') {
       if (!body.id || typeof body.id !== 'string' || body.id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta la cita.' });
       await db.doc(`citas/${body.id}`).update({ avisadaEn: admin.firestore.FieldValue.serverTimestamp() });
@@ -435,6 +448,7 @@ async function listarCitas(db) {
     const c = d.data();
     if (c.estado === 'cancelada' && !['paciente', 'sistema'].includes(c.canceladaPor)) return; // se muestran las que cancela la paciente y las liberadas por no confirmar
     const vencida = c.estado === 'pendiente' && !agenda.ocupa(c, ahora);
+    if (c.archivadaEn && (c.estado === 'cancelada' || vencida)) return; // el doctor ya la revisó ("Ya la revisé")
     const p = c.paciente || {};
     citas.push({
       id: d.id,
