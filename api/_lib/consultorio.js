@@ -135,8 +135,14 @@ function validarConsultorio(b) {
     else if (typeof b.qrPago === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(b.qrPago) && b.qrPago.length < 450000) datos.qrPago = b.qrPago;
     else return { error: 'El QR no es válido o pesa demasiado.' };
   }
+  // Versión cuadrada en JPG del logo, para la vista previa de los enlaces en WhatsApp (la arma el panel).
+  if (b.logoVista !== undefined) {
+    if (b.logoVista === null) datos.logoVista = null;
+    else if (typeof b.logoVista === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b.logoVista) && b.logoVista.length < 200000) datos.logoVista = b.logoVista;
+    else return { error: 'No se pudo preparar el logo para los enlaces.' };
+  }
   if (b.logo !== undefined) {
-    if (b.logo === null) datos.logo = null;
+    if (b.logo === null) { datos.logo = null; datos.logoVista = null; }
     else if (typeof b.logo === 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(b.logo) && b.logo.length < 300000) datos.logo = b.logo;
     else return { error: 'El logo no es válido o pesa demasiado.' };
   }

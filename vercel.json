@@ -23,5 +23,11 @@
       "path": "/api/cita?tarea=recordatorios",
       "schedule": "0 13 * * *"
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/s/:corto",
+      "destination": "/api/servicios?corto=:corto"
+    }
   ]
 }

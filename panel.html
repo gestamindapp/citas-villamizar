@@ -258,12 +258,17 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
         <select id="servSel"></select>
         <div class="enlaceServ">
           <label class="campo" style="margin-top:12px">Enlace directo para la paciente</label>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+            <span style="font-size:14px;color:var(--soft);white-space:nowrap">…/s/</span>
+            <input id="servCorto" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Palabra del enlace">
+            <button type="button" class="btn2" id="servCortoGuardar" style="white-space:nowrap">Guardar</button>
+          </div>
           <code id="servEnlace"></code>
           <div class="acciones" style="margin-top:8px">
             <button type="button" class="btn2" id="servCopiar">Copiar enlace</button>
             <a class="btn2" id="servWa" target="_blank" rel="noopener">Enviar por WhatsApp</a>
           </div>
-          <p class="vacio" style="margin-top:6px;font-size:13px">La paciente entra directo a este servicio y solo elige fecha y hora.</p>
+          <p class="vacio" style="margin-top:6px;font-size:13px">La paciente entra directo a este servicio y solo elige fecha y hora. Al pegarlo en WhatsApp se ve tu logo y el nombre del servicio. Puedes cambiar la palabra (solo letras, números y guiones).</p>
         </div>
         <p class="vacio" style="margin-top:8px;font-size:13px">Las indicaciones las ve la paciente al elegir el servicio, al confirmar su cita y en su correo.</p>
       </section>
@@ -882,6 +887,22 @@ async function cargarCitas() {
 
 // ---------- Consultorio ----------
 let logoNuevo; // undefined = sin cambios, null = quitar, 'data:…' = nuevo
+let logoVistaFalta = false, logoActual = null; // aún no existe la versión JPG del logo para la vista previa de los enlaces
+// Logo en un cuadrado blanco de 300×300 (JPG): lo que muestra WhatsApp al pegar un enlace.
+function vistaDeLogo(src) {
+  return new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 300;
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 300, 300);
+      const k = Math.min(260 / img.width, 260 / img.height), w = img.width * k, h = img.height * k;
+      g.drawImage(img, (300 - w) / 2, (300 - h) / 2, w, h);
+      ok(cv.toDataURL('image/jpeg', 0.9));
+    };
+    img.onerror = () => ok(null);
+    img.src = src;
+  });
+}
 function pintarLogo(src, nombre) {
   const p = $('logoPrev');
   if (src) { const i = el('img'); i.src = src; i.alt = 'Logo'; p.replaceChildren(i); }
@@ -895,6 +916,8 @@ async function cargarConsultorio() {
   $('cPlazo').value = String(c.plazoConfirmarHoras); $('cMax').value = String(c.maxPendientesPorDoc);
   $('cRepro').value = String(c.reprogramarHastaHoras || 12);
   logoNuevo = undefined;
+  logoVistaFalta = !!c.logo && !c.logoVista;
+  logoActual = c.logo || null;
   pintarLogo(c.logo, c.nombre);
   $('cPagoNombre').value = c.pagoNombre || ''; $('cPagoCel').value = c.pagoCelular || '';
   $('cPct').value = c.abonoPorcentaje; $('cMin').value = c.abonoMinimo;
@@ -968,8 +991,10 @@ $('tab-cons').onsubmit = async (ev) => {
     avisoDoctor: { celular: $('cDocCel').value, cancelaciones: $('cDocCan').checked, liberadas: $('cDocLib').checked },
   };
   if (logoNuevo !== undefined) datos.logo = logoNuevo;
+  const fuente = logoNuevo !== undefined ? logoNuevo : logoVistaFalta ? logoActual : null;
+  if (fuente) { const v = await vistaDeLogo(fuente); if (v) datos.logoVista = v; }
   if (qrNuevo !== undefined) datos.qrPago = qrNuevo;
-  try { await api('POST', { accion: 'consultorio', datos }); aviso('Guardado. Tus pacientes lo verán en 1 minuto.', 'ok'); logoNuevo = undefined; qrNuevo = undefined; }
+  try { await api('POST', { accion: 'consultorio', datos }); aviso('Guardado. Tus pacientes lo verán en 1 minuto.', 'ok'); if (logoNuevo !== undefined) logoActual = logoNuevo; if (datos.logoVista) logoVistaFalta = false; logoNuevo = undefined; qrNuevo = undefined; }
   catch (e) { aviso(e.message, 'err'); }
   $('consBtn').disabled = false;
 };
@@ -1106,13 +1131,25 @@ function pintarServicio() {
 // Enlace directo a un servicio: la paciente entra con el servicio ya elegido (index.html lee ?servicio=).
 function pintarEnlace(s) {
   const base = location.hostname.endsWith('vercel.app') ? 'https://citas.danielvillamizar.com' : location.origin;
-  const url = s ? `${base}/?servicio=${encodeURIComponent(s.id)}` : '';
+  const url = s ? `${base}/s/${encodeURIComponent(s.corto || s.id)}` : '';
+  $('servCorto').value = s ? s.corto || s.id : '';
   $('servEnlace').dataset.url = url;
   $('servEnlace').textContent = url + (s && !s.activo ? '  (servicio pausado: la paciente verá la lista de servicios)' : '');
   const nombre = s ? s.nombre.replace(/\s*\(.*\)\s*$/, '') : '';
   const msj = String(textoEnlace || '').replace(/\[servicio\]/gi, nombre);
   $('servWa').href = `https://wa.me/?text=${encodeURIComponent(`${msj}\n${url}`)}`;
 }
+$('servCortoGuardar').onclick = async () => {
+  const s = servicios.find((x) => x.id === $('servSel').value);
+  if (!s) return;
+  $('servCortoGuardar').disabled = true;
+  try {
+    const r = await api('POST', { accion: 'corto', id: s.id, corto: $('servCorto').value });
+    s.corto = r.corto; pintarEnlace(s);
+    aviso(`Listo: el enlace ahora termina en /s/${r.corto}. El anterior deja de funcionar.`, 'ok');
+  } catch (e) { aviso(e.message, 'err'); }
+  $('servCortoGuardar').disabled = false;
+};
 $('servCopiar').onclick = async () => {
   const url = $('servEnlace').dataset.url;
   try { await navigator.clipboard.writeText(url); aviso('Enlace copiado. Pégalo en el chat de la paciente.', 'ok'); }

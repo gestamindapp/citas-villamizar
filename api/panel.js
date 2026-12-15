@@ -3,6 +3,7 @@
 // GET  ?vista=consultorio           → datos del consultorio
 // GET  ?vista=captura&id=…         → captura del abono de una cita
 // POST {accion:'confirmar'|'cancelar'|'avisada', id}
+// POST {accion:'corto', id, corto} → palabra del enlace corto del servicio (/s/<palabra>)
 // POST {accion:'asistira', id}  → la paciente confirmó por otro medio · {accion:'recuperar', id} → devuelve una hora liberada
 // POST {accion:'pago', id, revision:'recibido'|'no-llego'}
 // POST {accion:'consultorio', datos}
@@ -31,6 +32,7 @@ const wa = require('./_lib/whatsapp');
 const watextos = require('./_lib/watextos');
 const pacientes = require('./_lib/pacientes');
 const { limiteDe } = require('./_lib/recordatorios');
+const enlaces = require('./_lib/enlaces');
 
 function claveValida(req) {
   const esperada = process.env.ADMIN_CLAVE || '';
@@ -135,7 +137,7 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && req.query.vista === 'consultorio') return res.status(200).json({ ok: true, consultorio: await leerConsultorio(db) });
     if (req.method === 'GET' && req.query.vista === 'servicios') {
       const snap = await db.collection('servicios').get();
-      const servicios = snap.docs.map((d) => ({ id: d.id, nombre: d.data().nombre, categoria: d.data().categoria, orden: d.data().orden || 0, activo: d.data().activo !== false, indicaciones: d.data().indicaciones || [] }))
+      const servicios = snap.docs.map((d) => ({ id: d.id, nombre: d.data().nombre, categoria: d.data().categoria, orden: d.data().orden || 0, activo: d.data().activo !== false, indicaciones: d.data().indicaciones || [], corto: enlaces.corto(d.id, d.data()) }))
         .sort((a, b) => a.orden - b.orden);
       const { textoEnlaceServicio } = await leerConsultorio(db);
       return res.status(200).json({ ok: true, servicios, textoEnlaceServicio });
@@ -321,6 +323,21 @@ module.exports = async (req, res) => {
     }
 
     // Indicaciones de un servicio (título + texto con formato *negrita* _cursiva_ - lista)
+    // Palabra del enlace corto de un servicio: /s/<palabra>
+    if (body.accion === 'corto') {
+      const id = String(body.id || '');
+      if (!id || id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta el servicio.' });
+      const palabra = enlaces.limpiar(body.corto);
+      if (palabra.length < 3) return res.status(400).json({ ok: false, error: 'La palabra debe tener al menos 3 letras (solo letras, números y guiones).' });
+      if (['api', 'panel', 'estado', 'img', 'js'].includes(palabra)) return res.status(400).json({ ok: false, error: 'Esa palabra está reservada. Elige otra.' });
+      const snap = await db.collection('servicios').get();
+      const otro = snap.docs.find((d) => d.id !== id && (enlaces.corto(d.id, d.data()) === palabra || d.id === palabra));
+      if (otro) return res.status(409).json({ ok: false, error: `"${palabra}" ya la usa ${otro.data().nombre}. Elige otra.` });
+      if (!snap.docs.some((d) => d.id === id)) return res.status(404).json({ ok: false, error: 'El servicio no existe.' });
+      await db.doc(`servicios/${id}`).update({ corto: palabra });
+      return res.status(200).json({ ok: true, corto: palabra });
+    }
+
     if (body.accion === 'indicaciones') {
       const id = String(body.id || '');
       if (!id || id.includes('/')) return res.status(400).json({ ok: false, error: 'Falta el servicio.' });
