@@ -28,6 +28,10 @@ const PREDETERMINADO = {
   // Si la paciente no confirma su asistencia hasta estas horas antes, la hora se libera (0 = no liberar).
   // Solo en citas pagadas después de activarlo (cita.reglaLimite) y si le llegó un WhatsApp con la hora límite.
   liberarHoras: 8,
+  // Frase que se agrega a la regla de cancelación cuando la liberación está activa ([horas] = horas antes).
+  textoConfirmarAsistencia: 'Te pediremos *confirmar tu asistencia* por WhatsApp. Si no confirmas hasta [horas] horas antes de tu cita, tu hora se liberará y el abono no se devuelve.',
+  // Mensaje del botón "Enviar por WhatsApp" de Panel › Servicios ([servicio] = nombre). El enlace va al final.
+  textoEnlaceServicio: 'Hola. Aquí puedes reservar tu *[servicio]*: elige el día y la hora que te acomoden.',
   // WhatsApp al doctor cuando una paciente cancela o cuando se libera una hora (sale del número de avisos).
   avisoDoctor: { celular: '970472115', cancelaciones: true, liberadas: true },
   reprogramarHastaHoras: 12,  // la paciente puede cambiar su cita (una vez) hasta estas horas antes
@@ -111,6 +115,14 @@ function validarConsultorio(b) {
     if (![0, 6, 8, 12].includes(h)) return { error: 'Elige hasta cuántas horas antes debe confirmar la paciente.' };
     datos.liberarHoras = h;
   }
+  if (b.textoConfirmarAsistencia !== undefined) {
+    datos.textoConfirmarAsistencia = String(b.textoConfirmarAsistencia || '').replace(/\r\n?/g, '\n').trim().slice(0, 400);
+    if (!datos.textoConfirmarAsistencia) return { error: 'Escribe la frase sobre confirmar la asistencia.' };
+  }
+  if (b.textoEnlaceServicio !== undefined) {
+    datos.textoEnlaceServicio = String(b.textoEnlaceServicio || '').replace(/\r\n?/g, '\n').trim().slice(0, 300);
+    if (!datos.textoEnlaceServicio) return { error: 'Escribe el mensaje para enviar el enlace de un servicio.' };
+  }
   if (b.avisoDoctor !== undefined) {
     const a = b.avisoDoctor || {};
     const celular = txt(a.celular, 20).replace(/\D/g, '').replace(/^51(?=9\d{8}$)/, '');
@@ -140,7 +152,7 @@ const publico = (c) => ({
 // Regla de cancelación + la de confirmar asistencia (si está activa). La acepta la paciente antes de pagar.
 const liberarActivo = (c) => Number(c.liberarHoras) > 0 && !!c.whatsappActivo;
 const politicaCompleta = (c) => c.politicaCancelacion + (liberarActivo(c)
-  ? `\n\nTe pediremos *confirmar tu asistencia* por WhatsApp. Si no confirmas hasta ${Number(c.liberarHoras)} horas antes de tu cita, tu hora se liberará y el abono no se devuelve.`
+  ? '\n\n' + String(c.textoConfirmarAsistencia || '').replace(/\[horas\]/gi, String(Number(c.liberarHoras)))
   : '');
 
 // Lo que ve la paciente para pagar.

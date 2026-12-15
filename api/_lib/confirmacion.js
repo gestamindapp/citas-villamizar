@@ -204,7 +204,7 @@ async function alCancelar(db, id, { pagoNoLlego } = {}) {
 
 // WhatsApp al celular del doctor (Panel › Consultorio › Avisos para ti). tipo: 'cancelacion' | 'liberada'.
 // detalle: una frase sin punto final. Devuelve true si salió. Nunca lanza error: es solo un aviso.
-const EVENTO = { cancelacion: '🔴 Cita cancelada por la paciente', liberada: '🔓 Hora liberada (no confirmó)' };
+const EVENTO = { cancelacion: 'Cita cancelada por la paciente', liberada: 'Hora liberada (no confirmó)' };
 async function avisarDoctor(db, tipo, info, detalle) {
   try {
     const consultorio = await leerConsultorio(db);

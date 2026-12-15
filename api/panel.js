@@ -137,7 +137,8 @@ module.exports = async (req, res) => {
       const snap = await db.collection('servicios').get();
       const servicios = snap.docs.map((d) => ({ id: d.id, nombre: d.data().nombre, categoria: d.data().categoria, orden: d.data().orden || 0, activo: d.data().activo !== false, indicaciones: d.data().indicaciones || [] }))
         .sort((a, b) => a.orden - b.orden);
-      return res.status(200).json({ ok: true, servicios });
+      const { textoEnlaceServicio } = await leerConsultorio(db);
+      return res.status(200).json({ ok: true, servicios, textoEnlaceServicio });
     }
     if (req.method === 'GET' && req.query.vista === 'whatsapp') {
       const consultorio = await leerConsultorio(db);

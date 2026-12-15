@@ -57,7 +57,7 @@ const PLANTILLAS = {
   avisoConfirmar: {
     base: 'recordatorio_sin_confirmar', titulo: 'Recordatorio de 12 h (aún no confirma)', cuando: 'En lugar del de 12 h, si la paciente aún no confirma su asistencia',
     etiquetas: ['nombre', 'servicio', 'fecha', 'lugar', 'codigo', 'limite'], opcional: true,
-    texto: 'Hola, [nombre]. Tu cita de *[servicio]* es [fecha]\n\n⚠️ *Aún no confirmas tu asistencia.* Si no respondes antes del [limite], tu hora se liberará y el abono no se devuelve.\n\nLugar: [lugar]\n\n¿Asistirás?',
+    texto: 'Hola, [nombre]. Tu cita de *[servicio]* es [fecha]\n\n*Aún no confirmas tu asistencia.* Si no respondes antes del [limite], tu hora se liberará y el abono no se devuelve.\n\nLugar: [lugar]\n\n¿Asistirás?',
     botones: [{ tipo: 'QUICK_REPLY', texto: 'Sí, asistiré' }, { tipo: 'QUICK_REPLY', texto: 'Necesito reprogramar' }, { tipo: 'QUICK_REPLY', texto: 'Necesito cancelar' }, { tipo: 'URL', texto: 'Ver indicaciones' }],
   },
   liberada: {
@@ -85,6 +85,7 @@ const RESPUESTAS = {
   canceladaConFavor: { titulo: 'Cancelada, con abono a favor', etiquetas: ['nombre', 'abono'], texto: 'Listo, tu cita fue cancelada. Tienes S/ [abono] a favor: cuando vuelvas a reservar con tu documento, se descontará solo. Gracias por avisarnos.' },
   cancelada: { titulo: 'Cancelada, sin abono a favor', etiquetas: ['nombre'], texto: 'Listo, tu cita fue cancelada. Gracias por avisarnos.' },
   mantener: { titulo: 'Mantener la cita', etiquetas: ['nombre', 'fecha'], texto: '¡Perfecto! Mantenemos tu cita del [fecha]. Te esperamos.' },
+  liberadaTarde: { titulo: 'Responde después de que su hora se liberó', etiquetas: ['nombre', 'fecha', 'whatsapp'], texto: 'Tu hora del [fecha] se liberó porque no recibimos tu confirmación a tiempo. Escríbenos al *[whatsapp]* y vemos cómo ayudarte.' },
   automatica: { titulo: 'Respuesta automática', etiquetas: ['whatsapp'], texto: 'Hola. Este número solo envía avisos de citas y no lee mensajes.\n\nPara cualquier consulta, escríbenos al *[whatsapp]*.' },
 };
 
