@@ -186,6 +186,35 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
 .plantillaw{border:1.5px dashed #CFE0E6;border-radius:12px;padding:10px 12px;font-size:14.5px;margin:6px 0 10px}
 .hor{display:grid;grid-template-columns:96px 1fr 1fr;gap:8px;align-items:center;margin-bottom:8px;font-size:14px}
 .rapEd{border-top:1px solid var(--line);padding:10px 0}
+/* Acceso (Módulo 7) */
+.ingreso{text-align:center;padding:28px 18px}
+.ingreso .ico{width:64px;height:64px;border-radius:18px;background:var(--blue);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.ingreso .marca{font:700 13px Mulish,sans-serif;letter-spacing:.04em;color:var(--blue-deep);margin:0 0 4px}
+.ingreso h2{font:600 22px/1.25 Poppins,sans-serif;margin:0 0 6px}
+.btnG{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;font-size:16px}
+.yoBar{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 10px 8px 14px;margin-bottom:14px;font-size:14px}
+.yoBar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
+.yoBar b{color:var(--ink)}
+.usr{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.usr:first-child{border-top:0}
+.usr .av{width:40px;height:40px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font:600 16px Poppins,sans-serif;background:#F0AAB4;color:#6B2433}
+.usr .av.adm{background:var(--blue);color:#1F3F4B}
+.usr .info{flex:1;min-width:0}
+.usr .info small{display:block;color:var(--soft);font-size:13px;word-break:break-all}
+.usr .acc{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.usr .acc button{flex:1;min-height:40px}
+.opc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.opc button{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;color:var(--ink)}
+.opc button b{display:block;font:600 15px Poppins,sans-serif}
+.opc button small{display:block;color:var(--soft);font-size:12.5px;line-height:1.35;margin-top:2px}
+.opc button.on{border:2px solid var(--blue-deep);background:var(--mist)}
+.secc{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.secc:first-child{border-top:0}
+.secc div{flex:1}
+.secc small{display:block;color:var(--soft);font-size:13px;line-height:1.35}
+.secc button{min-width:64px;min-height:40px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--soft);font:700 14px Mulish,sans-serif;cursor:pointer}
+.secc button.on{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}
+.secc button:disabled{cursor:default}
 </style>
 </head>
 <body>
@@ -193,16 +222,24 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
   <h1>Panel</h1>
   <div class="msg" id="msg" hidden></div>
 
-  <section class="card" id="login">
-    <p class="titulo">Entrar al panel</p>
-    <form id="loginForm">
-      <label class="campo" for="clave">Clave del panel</label>
+  <section class="card ingreso" id="login" hidden>
+    <div class="ico"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div>
+    <p class="marca">CONSULTORIO DR. VILLAMIZAR</p>
+    <h2>Panel de citas</h2>
+    <p class="vacio" id="loginTexto">Entra con tu cuenta de Google para continuar.</p>
+    <p class="msg err" id="loginAviso" hidden style="margin:14px 0 0;text-align:left"></p>
+    <p style="margin:18px 0 8px"><button class="btn btnG" type="button" id="btnGoogle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Entrar con Google</button></p>
+    <p class="vacio" style="font-size:13px">Solo entra el equipo del consultorio, con el correo que el doctor registró. La sesión se cierra tras 3 horas sin uso.</p>
+    <p style="margin:16px 0 0"><button type="button" class="enl" id="verClave">Usar la clave de emergencia</button></p>
+    <form id="loginForm" hidden style="text-align:left;margin-top:12px">
+      <label class="campo" for="clave">Clave de emergencia (solo el doctor)</label>
       <input type="password" id="clave" autocomplete="current-password" required>
-      <p style="margin:10px 0 0"><button class="btn" type="submit">Entrar</button></p>
+      <p style="margin:10px 0 0"><button class="btn" type="submit">Entrar con la clave</button></p>
     </form>
   </section>
 
   <div id="app" hidden>
+    <div class="yoBar"><span id="yoTxt"></span><button type="button" class="btn2" id="btnSalir">Salir</button></div>
     <nav class="tabs" id="tabs">
       <button type="button" data-tab="citas" class="on">Citas</button>
       <button type="button" data-tab="msj">Mensajes</button>
@@ -211,7 +248,51 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
       <button type="button" data-tab="cons">Consultorio</button>
       <button type="button" data-tab="wa">WhatsApp</button>
       <button type="button" data-tab="pac">Pacientes</button>
+      <button type="button" data-tab="usr">Usuarios</button>
     </nav>
+
+    <div id="tab-usr" hidden>
+      <div id="usrLista">
+        <p class="choque" id="usrSinPrincipal" hidden style="margin:0 0 14px">Falta la variable ADMIN_PRINCIPAL en Vercel (tu correo de Google). Mientras tanto solo se entra con la clave de emergencia.</p>
+        <section class="card">
+          <p class="titulo">Quién puede entrar al panel</p>
+          <div id="usrFilas"><p class="vacio">Cargando…</p></div>
+          <p style="margin:12px 0 0"><button type="button" class="btn" id="usrAgregar">+ Agregar persona</button></p>
+        </section>
+        <section class="card">
+          <p class="titulo">Seguridad</p>
+          <p class="vacio" style="font-size:14px;line-height:1.6">• La sesión se cierra tras <b>3 horas sin uso</b>.<br>• Borrar una paciente o empezar desde cero piden volver a confirmar.<br>• Cada cambio queda en Pacientes › Ver registro con el correo de quien lo hizo.<br>• Al administrador principal nadie lo puede quitar ni cambiar.</p>
+        </section>
+      </div>
+      <div id="usrForm" hidden>
+        <p style="margin:0 0 10px"><button type="button" class="enl" id="usrVolver">‹ Volver a Usuarios</button></p>
+        <section class="card">
+          <p class="titulo" id="usrTit">Agregar persona</p>
+          <label class="campo" for="usrNombre">Nombre</label>
+          <input id="usrNombre" maxlength="40" placeholder="Ej.: Andrea">
+          <label class="campo" for="usrCorreo" style="margin-top:12px">Correo de su cuenta de Google (Gmail)</label>
+          <input id="usrCorreo" type="email" maxlength="120" placeholder="nombre@gmail.com" autocomplete="off">
+        </section>
+        <section class="card" id="usrRolCaja">
+          <p class="titulo">Rol</p>
+          <div class="opc" id="usrRol">
+            <button type="button" data-rol="asistente"><b>Asistente</b><small>Ve solo lo que le permitas. No agrega personas.</small></button>
+            <button type="button" data-rol="admin"><b>Administrador</b><small>Todo el panel. Puede agregar o quitar asistentes.</small></button>
+          </div>
+          <p class="choque" id="usrAdminNota" hidden style="margin:0">Solo tú, como administrador principal, puedes agregar o quitar administradores. Nadie puede quitarte el acceso ni cambiar tus permisos.</p>
+        </section>
+        <section class="card" id="usrPermCaja">
+          <p class="titulo">Permisos</p>
+          <div class="opc" id="usrModo">
+            <button type="button" data-modo="completo"><b>Acceso completo</b><small>Todo el panel, menos Usuarios.</small></button>
+            <button type="button" data-modo="secciones"><b>Elegir secciones</b><small>Solo lo que necesita para su trabajo.</small></button>
+          </div>
+          <div id="usrSecc"></div>
+          <div class="secc"><div><b>Usuarios</b><small>Agregar o quitar personas y cambiar permisos.</small></div><span class="chp">Solo administradores</span></div>
+        </section>
+        <p style="margin:0"><button type="button" class="btn" id="usrGuardar">Guardar</button></p>
+      </div>
+    </div>
 
     <div id="tab-citas">
       <div id="citas"><p class="vacio">Cargando…</p></div>
@@ -283,10 +364,10 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
         </section>
         <section class="card">
           <p class="titulo">Registro de cambios</p>
-          <p class="vacio" style="font-size:13px;margin-bottom:10px">Cada corrección, desbloqueo y eliminación queda anotada. Nadie puede editar ni borrar esas anotaciones desde la app.</p>
+          <p class="vacio" style="font-size:13px;margin-bottom:10px">Cada corrección, desbloqueo, eliminación y cambio de acceso queda anotado con el correo de quien lo hizo. Nadie puede editar ni borrar esas anotaciones desde la app.</p>
           <button type="button" class="btn2" id="pacVerRegistro" style="width:100%">Ver registro</button>
         </section>
-        <section class="card">
+        <section class="card" id="pacZona">
           <p class="titulo" style="color:var(--red)">Zona de cuidado</p>
           <button type="button" class="btn2" id="pacCopia" style="width:100%;margin-bottom:8px">Descargar copia de pacientes y citas (Excel)</button>
           <button type="button" class="peligro" id="pacCero">Empezar desde cero…</button>
@@ -762,6 +843,42 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
     </div>
   </div>
 </main>
+<script type="module">
+// Inicio de sesión con Google (Firebase Authentication). El navegador no guarda la sesión de Firebase:
+// el servidor crea la suya (cookie) y la cierra tras 3 horas sin uso.
+const r = await fetch('/api/panel?vista=acceso').then((x) => x.json()).catch(() => ({}));
+const botonG = document.getElementById('btnGoogle');
+if (!r.google || !r.firebase) {
+  botonG.hidden = true;
+  document.getElementById('loginTexto').textContent = 'El inicio con Google todavía no está configurado. Entra con la clave de emergencia.';
+  document.getElementById('loginForm').hidden = false;
+  document.getElementById('verClave').hidden = true;
+} else {
+  const V = '13.5.1';
+  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+  const { getAuth, GoogleAuthProvider, signInWithPopup, signOut, setPersistence, inMemoryPersistence } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
+  const auth = getAuth(initializeApp(r.firebase));
+  auth.languageCode = 'es';
+  await setPersistence(auth, inMemoryPersistence);
+  window.accesoGoogle = {
+    async token({ elegir } = {}) {
+      const p = new GoogleAuthProvider();
+      if (elegir) p.setCustomParameters({ prompt: 'select_account' });
+      try {
+        const res = await signInWithPopup(auth, p);
+        return await res.user.getIdToken(true);
+      } catch (e) {
+        if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') throw new Error('Se cerró la ventana de Google antes de terminar.');
+        if (e.code === 'auth/popup-blocked') throw new Error('El navegador bloqueó la ventana de Google. Permite ventanas emergentes para esta página.');
+        if (e.code === 'auth/unauthorized-domain') throw new Error('Falta autorizar este dominio en Firebase › Authentication › Dominios autorizados.');
+        throw new Error('No se pudo entrar con Google: ' + (e.code || e.message));
+      }
+    },
+    salir: () => signOut(auth),
+  };
+}
+if (r.clave === false) document.getElementById('verClave').hidden = true;
+</script>
 <script src="/js/formato.js"></script>
 <script src="/js/horario-recordatorios.js"></script>
 <script>
@@ -770,8 +887,10 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const MESC = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const DIA = { dom: 'Dom', lun: 'Lun', mar: 'Mar', mie: 'Mié', jue: 'Jue', vie: 'Vie', sab: 'Sáb' };
-let clave = sessionStorage.getItem('clavePanel') || '';
 let mes = null;
+let yo = null; // quién entró y qué puede (GET ?vista=yo)
+let ultimaInteraccion = Date.now();
+const puede = (s) => !!yo && (s === 'usuarios' ? yo.usuarios : yo.secciones.includes(s));
 
 function aviso(texto, tipo) {
   const m = $('msg'); m.textContent = texto; m.className = 'msg ' + tipo; m.hidden = false;
@@ -780,15 +899,27 @@ function aviso(texto, tipo) {
 const corta = (f) => { const [, m, d] = f.split('-').map(Number); return `${d} ${MESC[m - 1]}`; };
 
 async function api(metodo, datos) {
-  const opts = { method: metodo, headers: { 'x-clave': clave } };
+  // Si nadie tocó el panel en el último minuto, es una actualización automática: no cuenta como uso (cierre tras 3 h).
+  const opts = { method: metodo, headers: Date.now() - ultimaInteraccion > 60000 ? { 'x-auto': '1' } : {}, credentials: 'same-origin' };
   let url = '/api/panel';
   if (metodo === 'GET') url += '?' + (datos || '');
   else { opts.headers['content-type'] = 'application/json'; opts.body = JSON.stringify(datos); }
   const r = await fetch(url, opts);
-  const d = await r.json();
-  if (r.status === 401 || r.status === 403) { sessionStorage.removeItem('clavePanel'); $('app').hidden = true; $('login').hidden = false; }
-  if (!d.ok) throw new Error(d.error || 'Error del servidor');
+  const d = await r.json().catch(() => ({ ok: false, error: 'Sin conexión con el servidor.' }));
+  if (r.status === 401 && !(datos && datos.accion === 'entrar')) { mostrarIngreso(yo || d.expirada ? d.error : ''); throw new Error(d.error || 'Inicia sesión.'); }
+  if (!d.ok) { const e = new Error(d.error || 'Error del servidor'); e.datos = d; throw e; }
   return d;
+}
+// Acciones delicadas: primero se vuelve a confirmar (Google o la clave de emergencia).
+async function apiDelicada(datos) {
+  if (yo && yo.via === 'clave') {
+    const c = prompt('Escribe otra vez la clave de emergencia para confirmar:');
+    if (!c) throw new Error('No se confirmó.');
+    return api('POST', { ...datos, reconfirmarClave: c });
+  }
+  aviso('Confirma con tu cuenta de Google en la ventana que se abre…', 'ok');
+  const token = await window.accesoGoogle.token({ elegir: false });
+  return api('POST', { ...datos, reconfirmar: token });
 }
 
 async function cargar(m) {
@@ -1994,7 +2125,7 @@ async function abrirFicha(id) {
   }
   $('pacMotivo').replaceChildren(el('option', null, 'Elige un motivo'), ...d.motivos.map((m) => el('option', null, m)));
   $('pacMotivo').options[0].value = '';
-  $('pacBorrar').hidden = true; $('pacBorrarAbrir').hidden = false;
+  $('pacBorrar').hidden = true; $('pacBorrarAbrir').hidden = !puede('delicadas');
   verPac('pacFicha');
 }
 
@@ -2031,7 +2162,7 @@ $('pacBorrarAbrir').onclick = () => {
     const ul = el('ul'); ul.style.margin = '4px 0 0'; ul.style.paddingLeft = '20px';
     ul.append(el('li', null, 'Su ficha'), el('li', null, p.citas.length ? `${p.citas.length === 1 ? 'Su cita' : `Sus ${p.citas.length} citas`}${prox.length ? ' (las horas quedan libres)' : ''}` : 'No tiene citas'));
     if (eventos) ul.append(el('li', null, `${eventos} evento${eventos > 1 ? 's' : ''} en Google Calendar`));
-    ul.append(el('li', null, 'Sus capturas de abono y avisos de WhatsApp'));
+    ul.append(el('li', null, 'Sus capturas de abono, avisos y conversaciones de WhatsApp'));
     info.append(ul);
     if (p.saldo) info.append(el('p', 'choque', `Ojo: tiene S/ ${p.saldo} a favor. Se perderá al borrarla.`));
     $('pacBorrarForm').hidden = false;
@@ -2045,7 +2176,7 @@ $('pacBorrarSi').onclick = async () => {
   if (!$('pacMotivo').value) return aviso('Elige el motivo.', 'err');
   const b = $('pacBorrarSi'); b.disabled = true;
   try {
-    const d = await api('POST', { accion: 'paciente', op: 'borrar', id: pacActual.id, motivo: $('pacMotivo').value, confirmacion: $('pacConfirma').value });
+    const d = await apiDelicada({ accion: 'paciente', op: 'borrar', id: pacActual.id, motivo: $('pacMotivo').value, confirmacion: $('pacConfirma').value });
     aviso(`Paciente borrada${d.citas ? (d.citas === 1 ? ' con su cita' : ` con sus ${d.citas} citas`) : ''}.${d.calendario === false ? ' Algún evento de Google Calendar no se pudo quitar: bórralo a mano.' : ''}`, d.calendario === false ? 'err' : 'ok');
     verPac('pacLista'); await buscarPacientes();
   } catch (e) { aviso(e.message, 'err'); }
@@ -2053,12 +2184,13 @@ $('pacBorrarSi').onclick = async () => {
 };
 
 // Registro (solo lectura)
-const REG = { correccion: ['az', 'Corrección'], desbloqueo: ['ve', 'Desbloqueo'], eliminacion: ['ro', 'Eliminación'], 'desde-cero': ['am', 'Desde cero'] };
+const REG = { correccion: ['az', 'Corrección'], desbloqueo: ['ve', 'Desbloqueo'], eliminacion: ['ro', 'Eliminación'], 'desde-cero': ['am', 'Desde cero'], acceso: ['', 'Acceso'] };
 let registro = [], regFiltro = '';
 function detalleReg(r) {
   if (r.tipo === 'correccion') return r.cambios.map((c) => `${c.campo}: ${c.antes || '(vacío)'} → ${c.despues || '(vacío)'}`);
   if (r.tipo === 'eliminacion') return [`Motivo: ${r.motivo}${r.citas.length ? ` · ${r.citas.length} cita${r.citas.length > 1 ? 's' : ''} borrada${r.citas.length > 1 ? 's' : ''} (${r.citas.join(', ')})` : ''}${r.saldo ? ` · tenía S/ ${r.saldo} a favor` : ''}`];
   if (r.tipo === 'desde-cero') return [`${r.pacientes} pacientes y ${r.citasBorradas} citas${r.copia ? ' · copia Excel descargada' : ''}`];
+  if (r.detalle) return [r.detalle];
   return [];
 }
 function pintarRegistro() {
@@ -2112,7 +2244,7 @@ $('pacCero').onclick = async () => {
 $('ceroSi').onclick = async () => {
   const b = $('ceroSi'); b.disabled = true;
   try {
-    const d = await api('POST', { accion: 'paciente', op: 'desde-cero', confirmacion: $('ceroTexto').value, copia: copiaHecha });
+    const d = await apiDelicada({ accion: 'paciente', op: 'desde-cero', confirmacion: $('ceroTexto').value, copia: copiaHecha });
     aviso(`Listo: se borraron ${d.pacientes} pacientes y ${d.citas} citas.${d.calendario === false ? ' Algún evento de Google Calendar no se pudo quitar.' : ''}`, d.calendario === false ? 'err' : 'ok');
     verPac('pacLista'); await buscarPacientes();
   } catch (e) { aviso(e.message, 'err'); }
@@ -2415,7 +2547,9 @@ $('bjPreparar').onclick = () => $('waPreparar').onclick();
 document.querySelectorAll('#tabs button').forEach((b) => {
   b.onclick = () => {
     document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    for (const t of ['citas', 'msj', 'dias', 'serv', 'cons', 'wa', 'pac']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    for (const t of ['citas', 'msj', 'dias', 'serv', 'cons', 'wa', 'pac', 'usr']) $('tab-' + t).hidden = t !== b.dataset.tab;
+    if (b.dataset.tab === 'usr') { verUsr('usrLista'); cargarUsuarios().catch((e) => aviso(e.message, 'err')); }
+    if (b.dataset.tab === 'dias') cargar(mes).catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'pac') { verPac('pacLista'); buscarPacientes().catch((e) => aviso(e.message, 'err')); }
     if (b.dataset.tab === 'serv') { verSv('sv-inicio'); cargarServicios().catch((e) => aviso(e.message, 'err')); }
     if (b.dataset.tab === 'citas') cargarCitas().catch((e) => aviso(e.message, 'err'));
@@ -2427,24 +2561,144 @@ document.querySelectorAll('#tabs button').forEach((b) => {
 });
 setInterval(() => { if (!$('app').hidden && !$('tab-citas').hidden && !document.hidden) cargarCitas().catch(() => {}); }, 60000);
 
-async function entrar() {
-  try {
-    await cargar();
-    sessionStorage.setItem('clavePanel', clave);
-    $('login').hidden = true; $('app').hidden = false;
-    // El aviso de WhatsApp abre /panel?tab=msj directo en Mensajes.
-    const pedida = new URLSearchParams(location.search).get('tab');
-    const tab = [pedida, sessionStorage.getItem('tabPanel'), 'citas'].find((t) => t && document.querySelector(`#tabs [data-tab="${CSS.escape(t)}"]`));
-    if (pedida) history.replaceState(null, '', location.pathname);
-    if (tab !== 'msj') api('GET', 'vista=bandeja').then((d) => marcarContador(d.noLeidos)).catch(() => {});
-    document.querySelector(`#tabs [data-tab=${tab}]`).click();
-    const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
-    $('desde').min = $('hasta').min = hoy;
-  } catch (e) { aviso(e.message, 'err'); }
+// ---------- Entrar, salir y permisos (Módulo 7) ----------
+const TAB_SECCION = { citas: 'citas', msj: 'msj', dias: 'dias', serv: 'serv', cons: 'cons', wa: 'wa', pac: 'pac', usr: 'usuarios' };
+function mostrarIngreso(texto) {
+  yo = null;
+  $('app').hidden = true; $('login').hidden = false;
+  $('loginAviso').hidden = !texto; $('loginAviso').textContent = texto || '';
+  if (window.accesoGoogle) window.accesoGoogle.salir().catch(() => {});
 }
+async function entrar(perfil) {
+  try {
+    yo = perfil || (await api('GET', 'vista=yo')).yo;
+  } catch (e) { if (!yo) mostrarIngreso(); return; }
+  ultimaInteraccion = Date.now();
+  $('login').hidden = true; $('app').hidden = false; $('loginAviso').hidden = true;
+  $('yoTxt').replaceChildren(el('b', null, yo.nombre), document.createTextNode(` · ${yo.rolTexto}${yo.via === 'clave' ? ' (clave de emergencia)' : ''}`));
+  for (const b of document.querySelectorAll('#tabs button')) b.hidden = !puede(TAB_SECCION[b.dataset.tab]);
+  $('pacZona').hidden = !puede('delicadas');
+  // El aviso de WhatsApp abre /panel?tab=msj directo en Mensajes.
+  const pedida = new URLSearchParams(location.search).get('tab');
+  const visible = (t) => t && document.querySelector(`#tabs [data-tab="${CSS.escape(t)}"]:not([hidden])`);
+  const tab = [pedida, sessionStorage.getItem('tabPanel'), ...Object.keys(TAB_SECCION)].find(visible);
+  if (pedida) history.replaceState(null, '', location.pathname);
+  if (!tab) { aviso('Todavía no tienes secciones asignadas. Pídeselas al administrador.', 'err'); return; }
+  if (tab !== 'msj' && puede('msj')) api('GET', 'vista=bandeja').then((d) => marcarContador(d.noLeidos)).catch(() => {});
+  const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+  $('desde').min = $('hasta').min = hoy;
+  visible(tab).click();
+}
+async function salir(texto) {
+  await fetch('/api/panel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ accion: 'salir' }) }).catch(() => {});
+  mostrarIngreso(texto);
+}
+$('btnSalir').onclick = () => salir();
+$('verClave').onclick = () => { $('loginForm').hidden = !$('loginForm').hidden; if (!$('loginForm').hidden) $('clave').focus(); };
+$('loginForm').onsubmit = async (ev) => {
+  ev.preventDefault();
+  try { const d = await api('POST', { accion: 'entrar', clave: $('clave').value }); $('clave').value = ''; $('loginForm').hidden = true; entrar(d.yo); }
+  catch (e) { $('loginAviso').textContent = e.message; $('loginAviso').hidden = false; }
+};
+$('btnGoogle').onclick = async () => {
+  const b = $('btnGoogle'); b.disabled = true;
+  try {
+    if (!window.accesoGoogle) throw new Error('El inicio con Google todavía no está configurado. Usa la clave de emergencia.');
+    const token = await window.accesoGoogle.token({ elegir: true });
+    const d = await api('POST', { accion: 'entrar', idToken: token });
+    entrar(d.yo);
+  } catch (e) { $('loginAviso').textContent = e.message; $('loginAviso').hidden = false; if (window.accesoGoogle) window.accesoGoogle.salir().catch(() => {}); }
+  b.disabled = false;
+};
+// Uso: cualquier toque, tecla o desplazamiento. Sin uso por 3 horas, se cierra (el servidor también lo revisa).
+for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { ultimaInteraccion = Date.now(); }, { passive: true, capture: true });
+setInterval(() => {
+  if (yo && Date.now() - ultimaInteraccion > (yo.inactividadMin || 180) * 60000) salir('Tu sesión se cerró porque pasaron 3 horas sin uso. Vuelve a entrar.');
+}, 60000);
 
-$('loginForm').onsubmit = (ev) => { ev.preventDefault(); clave = $('clave').value; entrar(); };
-if (clave) entrar();
+// ---------- Usuarios ----------
+let usrDatos = null, usrEdit = null;
+const verUsr = (id) => { for (const x of ['usrLista', 'usrForm']) $(x).hidden = x !== id; };
+const iniciales = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+async function cargarUsuarios() {
+  const d = await api('GET', 'vista=usuarios');
+  pintarUsuarios(d);
+}
+function filaUsr(u, { principal } = {}) {
+  const f = el('div', 'usr');
+  const av = el('div', 'av' + (principal || u.rol === 'admin' ? ' adm' : ''), iniciales(u.nombre));
+  const info = el('div', 'info');
+  const t = el('div'); t.append(el('b', null, u.nombre), document.createTextNode(' '), el('span', 'chp ' + (principal || u.rol === 'admin' ? 'az' : u.acceso === 'completo' ? 've' : 'am'), principal ? 'Administrador principal' : u.rolTexto));
+  info.append(t, el('small', null, u.correo));
+  info.append(el('small', null, principal ? 'Todo el panel · nadie puede quitarle el acceso' : u.resumen));
+  info.append(el('small', null, u.ultimoIngreso ? `Último ingreso: ${cuandoCorto(u.ultimoIngreso)}` : 'Aún no entra'));
+  if (!principal && u.editable) {
+    const acc = el('div', 'acc');
+    const ed = el('button', 'btn2', 'Editar permisos'); ed.type = 'button'; ed.onclick = () => abrirUsr(u);
+    const qu = el('button', 'peligro', 'Quitar acceso'); qu.type = 'button';
+    qu.onclick = async () => {
+      if (qu.dataset.seguro !== '1') { qu.dataset.seguro = '1'; qu.textContent = `Sí, quitar a ${u.nombre.split(' ')[0]}`; setTimeout(() => { qu.dataset.seguro = ''; qu.textContent = 'Quitar acceso'; }, 5000); return; }
+      qu.disabled = true;
+      try { pintarUsuarios(await api('POST', { accion: 'usuarios', op: 'quitar', correo: u.correo })); aviso(`${u.nombre} ya no puede entrar al panel.`, 'ok'); }
+      catch (e) { aviso(e.message, 'err'); qu.disabled = false; }
+    };
+    acc.append(ed, qu);
+    info.append(acc);
+  }
+  f.append(av, info);
+  return f;
+}
+function pintarUsuarios(d) {
+  usrDatos = d;
+  $('usrSinPrincipal').hidden = !!d.principal;
+  const cont = $('usrFilas'); cont.replaceChildren();
+  if (d.principal) cont.append(filaUsr(d.principal, { principal: true }));
+  for (const u of d.usuarios) cont.append(filaUsr(u));
+  if (!d.usuarios.length) cont.append(el('p', 'vacio', 'Todavía no agregas a nadie más.'));
+}
+function abrirUsr(u) {
+  usrEdit = u ? { ...u, secciones: u.secciones.slice(), nuevo: false } : { nombre: '', correo: '', rol: 'asistente', acceso: 'completo', secciones: ['citas', 'pac', 'msj'], nuevo: true };
+  $('usrTit').textContent = u ? `Permisos de ${u.nombre}` : 'Agregar persona';
+  $('usrNombre').value = usrEdit.nombre; $('usrCorreo').value = usrEdit.correo; $('usrCorreo').disabled = !usrEdit.nuevo;
+  $('usrRolCaja').hidden = !usrDatos.puedeAdmins;
+  $('usrGuardar').textContent = u ? 'Guardar permisos' : 'Guardar';
+  pintarUsrForm();
+  verUsr('usrForm'); scrollTo(0, 0);
+}
+function pintarUsrForm() {
+  const e = usrEdit;
+  for (const b of $('usrRol').children) b.classList.toggle('on', b.dataset.rol === e.rol);
+  $('usrAdminNota').hidden = e.rol !== 'admin';
+  $('usrPermCaja').hidden = e.rol === 'admin';
+  for (const b of $('usrModo').children) b.classList.toggle('on', b.dataset.modo === e.acceso);
+  const cont = $('usrSecc'); cont.replaceChildren();
+  for (const s of usrDatos.secciones) {
+    const on = e.acceso === 'completo' || e.secciones.includes(s.id);
+    const f = el('div', 'secc');
+    const izq = el('div'); izq.append(el('b', null, s.nombre), el('small', null, s.desc));
+    const b = el('button', on ? 'on' : '', on ? 'Sí' : 'No'); b.type = 'button';
+    b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', s.nombre);
+    b.disabled = e.acceso === 'completo';
+    b.onclick = () => { e.secciones = on ? e.secciones.filter((x) => x !== s.id) : [...e.secciones, s.id]; pintarUsrForm(); };
+    f.append(izq, b); cont.append(f);
+  }
+}
+for (const b of $('usrRol').children) b.onclick = () => { usrEdit.rol = b.dataset.rol; pintarUsrForm(); };
+for (const b of $('usrModo').children) b.onclick = () => { usrEdit.acceso = b.dataset.modo; pintarUsrForm(); };
+$('usrAgregar').onclick = () => abrirUsr(null);
+$('usrVolver').onclick = () => verUsr('usrLista');
+$('usrGuardar').onclick = async () => {
+  const b = $('usrGuardar'); b.disabled = true;
+  const datos = { ...usrEdit, nombre: $('usrNombre').value, correo: usrEdit.nuevo ? $('usrCorreo').value : usrEdit.correo };
+  try {
+    pintarUsuarios(await api('POST', { accion: 'usuarios', op: 'guardar', datos }));
+    aviso(usrEdit.nuevo ? `Listo: ${datos.nombre.trim()} ya puede entrar con ${datos.correo.trim().toLowerCase()}.` : 'Permisos guardados.', 'ok');
+    verUsr('usrLista');
+  } catch (e) { aviso(e.message, 'err'); }
+  b.disabled = false;
+};
+
+entrar();
 </script>
 </body>
 </html>

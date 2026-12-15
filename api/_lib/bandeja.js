@@ -215,7 +215,7 @@ async function anotarSaliente(db, id, { tipo = 'texto', texto, waId, por }) {
 const idMeta = (r) => (r && r.messages && r.messages[0] && r.messages[0].id) || r || null;
 
 // Respuesta escrita desde el panel (solo dentro de las 24 h).
-async function responder(db, id, texto) {
+async function responder(db, id, texto, por) {
   texto = String(texto || '').replace(/\r\n?/g, '\n').trim();
   if (!texto) return { error: 'Escribe la respuesta.' };
   if (texto.length > 4000) return { error: 'El mensaje es muy largo.' };
@@ -224,13 +224,13 @@ async function responder(db, id, texto) {
   const c = s.data();
   if (ms(c.ultimoEntranteEn) + VENTANA < Date.now()) return { error: 'Pasaron más de 24 h desde su último mensaje: usa "Enviar mensaje para retomar".', fuera: true };
   const r = await wa.enviarTexto(c.contacto, texto);
-  await anotarSaliente(db, id, { texto, waId: idMeta(r), por: 'panel' });
+  await anotarSaliente(db, id, { texto, waId: idMeta(r), por: por || 'panel' });
   await db.doc(`waChats/${id}`).update({ noLeidos: 0 });
   return { ok: true };
 }
 
 // Pasadas las 24 h: mensaje aprobado por Meta para que la paciente responda y se abra otra vez la conversación.
-async function retomar(db, id) {
+async function retomar(db, id, por) {
   const s = await db.doc(`waChats/${id}`).get();
   if (!s.exists) return { error: 'Esta conversación ya no existe.' };
   const c = s.data();
@@ -242,7 +242,7 @@ async function retomar(db, id) {
   catch (e) { return { error: e.sinAprobar ? 'Meta todavía no aprueba el mensaje para retomar. Envíalo a aprobación en WhatsApp › Bandeja.' : e.message }; }
   const cfg = await watextos.leer(db);
   const texto = (cfg.plantillas.retomar && cfg.plantillas.retomar.activa && cfg.plantillas.retomar.activa.texto) || watextos.PLANTILLAS.retomar.texto;
-  await anotarSaliente(db, id, { tipo: 'plantilla', texto, waId, por: 'panel' });
+  await anotarSaliente(db, id, { tipo: 'plantilla', texto, waId, por: por || 'panel' });
   await db.doc(`waChats/${id}`).update({ retomadoEn: ts(Date.now()), noLeidos: 0 });
   return { ok: true };
 }

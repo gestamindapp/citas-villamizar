@@ -8,6 +8,7 @@ const cal = require('./calendario');
 const { leerConsultorio } = require('./consultorio');
 const { leerTodo, descripcionEvento } = require('./confirmacion');
 const { hashCaptura } = require('./lector');
+const bandeja = require('./bandeja');
 
 const ts = (ms) => admin.firestore.Timestamp.fromMillis(ms);
 const ms = (v) => (v && v.toMillis ? v.toMillis() : null);
@@ -22,10 +23,10 @@ const bloqueada = (p, ahora) => !!(p.intentos && p.intentos.hasta > ahora);
 // Una cita "por venir" que todavía cuenta: confirmada, o pendiente que no venció.
 const vigente = (c, ahora) => ms(c.inicio) > ahora && (c.estado === 'confirmada' || (c.estado === 'pendiente' && agenda.ocupa(c, ahora)));
 
-// Anota un cambio en el registro. "por" será el correo del personal cuando haya inicio de sesión con Google.
+// Anota un cambio en el registro. "por": correo de quien lo hizo (o "clave de emergencia").
 function anotar(db, datos, tx) {
   const ref = db.collection('registro').doc();
-  const doc = { ...datos, por: 'panel', en: admin.firestore.FieldValue.serverTimestamp() };
+  const doc = { por: 'panel', ...datos, en: admin.firestore.FieldValue.serverTimestamp() };
   return tx ? tx.set(ref, doc) : ref.set(doc);
 }
 
@@ -114,7 +115,7 @@ function validar(entrada) {
  * - en sus citas que aún no pasan (las pasadas quedan como historial; si cambia el documento, también se enlazan a la ficha nueva),
  * - en Google Calendar (título y descripción) y, por lo mismo, en los recordatorios, que leen la cita al enviarse.
  */
-async function editar(db, id, entrada) {
+async function editar(db, id, entrada, por) {
   const v = validar(entrada || {});
   if (v.error) return { error: v.error };
   const ahora = Date.now();
@@ -150,7 +151,7 @@ async function editar(db, id, entrada) {
       }
       if (Object.keys(upd).length) tx.update(d.ref, upd);
     });
-    anotar(db, { tipo: 'correccion', pacienteId: v.clave, ...(cambiaId ? { pacienteIdAnterior: id } : {}), nombre: nombreCompleto(v.datos), documento: documentoTexto(v.datos), cambios }, tx);
+    anotar(db, { tipo: 'correccion', por, pacienteId: v.clave, ...(cambiaId ? { pacienteIdAnterior: id } : {}), nombre: nombreCompleto(v.datos), documento: documentoTexto(v.datos), cambios }, tx);
     return { cambios, proximas, citasActualizadas: citas.docs.filter((d) => ms(d.data().inicio) > ahora && d.data().estado !== 'cancelada').length };
   });
   if (r.error || r.sinCambios) return r;
@@ -170,13 +171,13 @@ async function editar(db, id, entrada) {
   return { ok: true, id: v.clave, cambios: r.cambios, citasActualizadas: r.citasActualizadas, calendario };
 }
 
-async function desbloquear(db, id) {
+async function desbloquear(db, id, por) {
   const ref = db.doc(`pacientes/${id}`);
   const snap = await ref.get();
   if (!snap.exists) return { error: 'Esta paciente ya no existe.' };
   const p = snap.data();
   await ref.update({ intentos: admin.firestore.FieldValue.delete() });
-  await anotar(db, { tipo: 'desbloqueo', pacienteId: id, nombre: nombreCompleto(p), documento: documentoTexto(p) });
+  await anotar(db, { tipo: 'desbloqueo', por, pacienteId: id, nombre: nombreCompleto(p), documento: documentoTexto(p) });
   return { ok: true };
 }
 
@@ -220,7 +221,7 @@ async function quitarEventos(db, ids) {
  * Borra una paciente: su ficha, sus citas (las horas quedan libres), sus capturas, sus eventos de Google Calendar
  * y sus avisos de WhatsApp. No se puede si tiene una cita confirmada que aún no pasa: primero hay que cancelarla.
  */
-async function borrar(db, id, { motivo, confirmacion } = {}) {
+async function borrar(db, id, { motivo, confirmacion } = {}, por) {
   const snap = await db.doc(`pacientes/${id}`).get();
   if (!snap.exists) return { error: 'Esta paciente ya no existe.' };
   const p = snap.data();
@@ -235,10 +236,14 @@ async function borrar(db, id, { motivo, confirmacion } = {}) {
   const refs = [snap.ref, ...(await refsDeCitas(db, citas))];
   if (p.celular) refs.push(db.doc(`waContactos/${p.celular}`), db.doc(`waContactos/51${p.celular}`));
   await anotar(db, {
-    tipo: 'eliminacion', motivo: mot, pacienteId: id, nombre: nombreCompleto(p), documento: documentoTexto(p),
+    tipo: 'eliminacion', por, motivo: mot, pacienteId: id, nombre: nombreCompleto(p), documento: documentoTexto(p),
     citas: citas.map((d) => d.data().codigo).filter(Boolean), saldo: Math.max(0, Number(p.saldo) || 0),
   });
   await borrarRefs(db, refs);
+  // Sus conversaciones de la bandeja (por su ficha, su celular o los ids de WhatsApp que usó).
+  const chats = new Set((await db.collection('waChats').where('pacienteId', '==', id).get()).docs.map((d) => d.id));
+  for (const c of [...(p.waIds || []), p.celular ? `51${p.celular}` : null]) { const x = bandeja.chatId(c); if (x) chats.add(x); }
+  for (const c of chats) await bandeja.borrar(db, c).catch((e) => console.error('Bandeja (borrar)', e.message));
   const calendario = await quitarEventos(db, citas.map((d) => d.data().gcalEventId));
   return { ok: true, citas: citas.length, calendario };
 }
@@ -282,7 +287,7 @@ async function exportar(db) {
  * y los eventos de citas en Google Calendar. Se mantiene: servicios, horarios, días bloqueados, consultorio,
  * textos, WhatsApp y el registro. No se puede si hay citas confirmadas que aún no pasan.
  */
-async function desdeCero(db, { confirmacion, copia } = {}) {
+async function desdeCero(db, { confirmacion, copia } = {}, por) {
   if (String(confirmacion || '').trim().toUpperCase() !== TEXTO_DESDE_CERO) return { error: `Escribe ${TEXTO_DESDE_CERO} para confirmar.` };
   const r = await resumenDesdeCero(db);
   if (r.confirmadas.length) return { error: `No se puede todavía: hay ${r.confirmadas.length} cita${r.confirmadas.length > 1 ? 's' : ''} confirmada${r.confirmadas.length > 1 ? 's' : ''} por venir (${r.confirmadas.slice(0, 5).join(', ')}${r.confirmadas.length > 5 ? '…' : ''}). Cancélalas primero en Citas.`, bloqueo: true };
@@ -290,7 +295,7 @@ async function desdeCero(db, { confirmacion, copia } = {}) {
   const cols = ['pacientes', 'citas', 'pagos', 'lecturas', 'waMensajes', 'waContactos', 'operaciones', 'turnos'];
   const snaps = await Promise.all(cols.map((c) => db.collection(c).get()));
   const eventos = snaps[1].docs.map((d) => d.data().gcalEventId);
-  await anotar(db, { tipo: 'desde-cero', nombre: 'Borrado general', pacientes: snaps[0].size, citasBorradas: snaps[1].size, copia: !!copia });
+  await anotar(db, { tipo: 'desde-cero', por, nombre: 'Borrado general', pacientes: snaps[0].size, citasBorradas: snaps[1].size, copia: !!copia });
   await borrarRefs(db, snaps.flatMap((s) => s.docs.map((d) => d.ref)));
   const calendario = await quitarEventos(db, eventos);
   return { ok: true, pacientes: snaps[0].size, citas: snaps[1].size, calendario };
@@ -303,7 +308,7 @@ async function leerRegistro(db) {
     const x = d.data();
     return {
       tipo: x.tipo, en: ms(x.en), por: x.por || 'panel', nombre: x.nombre || '', documento: x.documento || '', motivo: x.motivo || '',
-      cambios: x.cambios || [], citas: x.citas || [], pacientes: x.pacientes, citasBorradas: x.citasBorradas, copia: !!x.copia, saldo: x.saldo || 0,
+      cambios: x.cambios || [], citas: x.citas || [], detalle: x.detalle || '', pacientes: x.pacientes, citasBorradas: x.citasBorradas, copia: !!x.copia, saldo: x.saldo || 0,
     };
   });
 }

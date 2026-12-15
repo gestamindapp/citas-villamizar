@@ -1,4 +1,4 @@
-// /api/panel — citas, días bloqueados y datos del consultorio. Protegido con la clave ADMIN_CLAVE de Vercel.
+// /api/panel — citas, días bloqueados y datos del consultorio. Solo con sesión del personal (Módulo 7).
 // GET  ?vista=citas                 → citas de hoy en adelante
 // GET  ?vista=consultorio           → datos del consultorio
 // GET  ?vista=captura&id=…         → captura del abono de una cita
@@ -21,7 +21,10 @@
 // GET  ?vista=pacientes&q=…          → buscar pacientes · ?vista=paciente&id=… → ficha con sus citas
 // GET  ?vista=registro · ?vista=exportar · ?vista=desde-cero → registro de cambios, copia para Excel, resumen antes de borrar todo
 // POST {accion:'paciente', op:'editar'|'desbloquear'|'borrar'|'desde-cero', …}
-// Provisional hasta el Módulo 3 (inicio de sesión del personal).
+// Acceso (Módulo 7, ver _lib/acceso.js):
+// GET  ?vista=acceso (sin sesión) → cómo se puede entrar · POST {accion:'entrar', idToken | clave} · {accion:'salir'}
+// GET  ?vista=yo → quién soy y qué puedo · ?vista=usuarios · POST {accion:'usuarios', op:'guardar'|'quitar', …}
+// Cada pedido necesita la sesión (cookie) y el permiso de su sección. Las acciones delicadas piden volver a confirmar.
 const crypto = require('crypto');
 const { admin, getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
@@ -38,15 +41,7 @@ const { limiteDe } = require('./_lib/recordatorios');
 const enlaces = require('./_lib/enlaces');
 const catalogo = require('./_lib/catalogo');
 const bandeja = require('./_lib/bandeja');
-
-function claveValida(req) {
-  const esperada = process.env.ADMIN_CLAVE || '';
-  const dada = String(req.headers['x-clave'] || '');
-  if (!esperada || !dada) return false;
-  const a = crypto.createHash('sha256').update(esperada).digest();
-  const b = crypto.createHash('sha256').update(dada).digest();
-  return crypto.timingSafeEqual(a, b);
-}
+const acceso = require('./_lib/acceso');
 
 const ts = (ms) => admin.firestore.Timestamp.fromMillis(ms);
 const DIA_MS = 86400000;
@@ -131,13 +126,56 @@ async function horarioProfesional(db) {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (!process.env.ADMIN_CLAVE) return res.status(403).json({ ok: false, error: 'Panel desactivado: falta ADMIN_CLAVE en Vercel.' });
-  if (!claveValida(req)) return res.status(401).json({ ok: false, error: 'Clave incorrecta.' });
-
-  const db = getDb();
-  const bloqueos = db.collection('bloqueos');
+  let body = {};
+  if (req.method === 'POST') {
+    try { body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}; }
+    catch (e) { return res.status(400).json({ ok: false, error: 'Pedido mal formado.' }); }
+  }
 
   try {
+    const db = getDb();
+    const bloqueos = db.collection('bloqueos');
+
+    // ---- Entrar y salir (sin sesión)
+    if (req.method === 'GET' && req.query.vista === 'acceso') return res.status(200).json({ ok: true, ...acceso.configPublica() });
+    if (req.method === 'POST' && body.accion === 'entrar') {
+      const r = body.idToken ? await acceso.entrarGoogle(db, body.idToken) : await acceso.entrarClave(db, String(body.clave || ''));
+      if (r.error) return res.status(r.sinAcceso ? 403 : 401).json({ ok: false, error: r.error, sinAcceso: !!r.sinAcceso });
+      res.setHeader('Set-Cookie', acceso.cookieSesion(r.token));
+      return res.status(200).json({ ok: true, yo: r.perfil });
+    }
+    if (req.method === 'POST' && body.accion === 'salir') {
+      await acceso.salir(db, req);
+      res.setHeader('Set-Cookie', acceso.cookieBorrar());
+      return res.status(200).json({ ok: true });
+    }
+
+    // ---- Sesión y permiso de la sección
+    const sesion = await acceso.leerSesion(db, req, { auto: req.headers['x-auto'] === '1' });
+    if (sesion.error) {
+      res.setHeader('Set-Cookie', acceso.cookieBorrar());
+      return res.status(401).json({ ok: false, error: sesion.error, expirada: !!sesion.expirada });
+    }
+    const actor = sesion.actor;
+    const por = acceso.quien(actor);
+    const seccion = acceso.seccionDe(req.method, req.query, body);
+    if (seccion === 'x') return res.status(400).json({ ok: false, error: 'Acción no reconocida.' });
+    if (!acceso.puede(actor, seccion) || (seccion === 'delicadas' && !acceso.puede(actor, 'pac'))) {
+      return res.status(403).json({ ok: false, error: `No tienes permiso para ${acceso.nombreSeccion(seccion)}. Pídeselo al administrador.`, sinPermiso: true });
+    }
+    if (seccion === 'delicadas' && req.method === 'POST' && !(await acceso.reconfirmado(actor, body))) {
+      return res.status(403).json({ ok: false, error: actor.via === 'clave' ? 'Escribe otra vez la clave de emergencia para confirmar.' : 'Vuelve a confirmar con Google para hacer esto.', reconfirmar: true });
+    }
+
+    if (req.method === 'GET' && req.query.vista === 'yo') return res.status(200).json({ ok: true, yo: acceso.perfil(actor) });
+    if (req.method === 'GET' && req.query.vista === 'usuarios') return res.status(200).json({ ok: true, ...(await acceso.listar(db, actor)) });
+    if (req.method === 'POST' && body.accion === 'usuarios') {
+      const r = body.op === 'quitar' ? await acceso.quitar(db, actor, body.correo)
+        : body.op === 'guardar' ? await acceso.guardar(db, actor, body.datos) : { error: 'Acción no reconocida.' };
+      if (r.error) return res.status(r.status || 400).json({ ok: false, error: r.error });
+      return res.status(200).json({ ok: true, ...(await acceso.listar(db, actor)) });
+    }
+
     if (req.method === 'GET' && req.query.vista === 'citas') return res.status(200).json({ ok: true, ...(await listarCitas(db)) });
     if (req.method === 'GET' && req.query.vista === 'consultorio') return res.status(200).json({ ok: true, consultorio: await leerConsultorio(db) });
     if (req.method === 'GET' && req.query.vista === 'servicios') {
@@ -198,7 +236,6 @@ module.exports = async (req, res) => {
     }
 
     if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Método no permitido.' });
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
     const ahora = admin.firestore.FieldValue.serverTimestamp();
 
     // Bloquear días completos o, con horaDesde/horaHasta, esas horas en cada día de atención del rango.
@@ -439,7 +476,7 @@ module.exports = async (req, res) => {
       }
       if (body.op === 'responder' || body.op === 'retomar') {
         let r;
-        try { r = body.op === 'responder' ? await bandeja.responder(db, id, body.texto) : await bandeja.retomar(db, id); }
+        try { r = body.op === 'responder' ? await bandeja.responder(db, id, body.texto, por) : await bandeja.retomar(db, id, por); }
         catch (e) { return res.status(502).json({ ok: false, error: e.message }); }
         if (r.error) return res.status(409).json({ ok: false, error: r.error, fuera: !!r.fuera });
         return res.status(200).json({ ok: true, chat: await bandeja.ver(db, id) });
@@ -449,11 +486,11 @@ module.exports = async (req, res) => {
 
     if (body.accion === 'paciente') {
       let r;
-      if (body.op === 'desde-cero') r = await pacientes.desdeCero(db, body);
+      if (body.op === 'desde-cero') r = await pacientes.desdeCero(db, body, por);
       else if (!pacientes.idValido(body.id)) return res.status(400).json({ ok: false, error: 'Falta la paciente.' });
-      else if (body.op === 'editar') r = await pacientes.editar(db, body.id, body.datos);
-      else if (body.op === 'desbloquear') r = await pacientes.desbloquear(db, body.id);
-      else if (body.op === 'borrar') r = await pacientes.borrar(db, body.id, body);
+      else if (body.op === 'editar') r = await pacientes.editar(db, body.id, body.datos, por);
+      else if (body.op === 'desbloquear') r = await pacientes.desbloquear(db, body.id, por);
+      else if (body.op === 'borrar') r = await pacientes.borrar(db, body.id, body, por);
       else return res.status(400).json({ ok: false, error: 'Acción no reconocida.' });
       if (r.error) return res.status(r.bloqueo ? 409 : 400).json({ ok: false, error: r.error });
       return res.status(200).json({ ok: true, ...r });
