@@ -28,6 +28,14 @@
     {
       "source": "/s/:corto",
       "destination": "/api/servicios?corto=:corto"
+    },
+    {
+      "source": "/c/:corto",
+      "destination": "/api/servicios?cat=:corto"
+    },
+    {
+      "source": "/g/:corto",
+      "destination": "/api/servicios?grupo=:corto"
     }
   ]
 }

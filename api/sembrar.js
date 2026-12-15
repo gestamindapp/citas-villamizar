@@ -56,6 +56,7 @@ module.exports = async (req, res) => {
       const { id, ...datos } = s;
       lote.set(db.doc(`servicios/${id}`), { ...datos, indicaciones: datos.indicaciones || [], cierreDiaAnterior: datos.cierreDiaAnterior || null, activo: true, profesionales: ['dr-villamizar'], actualizadoEn: ahora });
     }
+    lote.delete(db.doc('config/catalogo')); // así el catálogo nuevo (con y sin consulta, categorías, grupos) se vuelve a armar
     await lote.commit();
 
     res.status(200).json({ ok: true, servicios: servicios.length, profesionales: 1, mensaje: 'Listo. Ahora borra SEED_TOKEN en Vercel.' });

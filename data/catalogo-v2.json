@@ -1,0 +1,442 @@
+{
+ "version": 2,
+ "categorias": [
+  {
+   "id": "endometriosis",
+   "nombre": "Atención endometriosis",
+   "descripcion": "Dolor fuerte en la regla",
+   "corto": "endometriosis",
+   "imagen": "/img/categorias/endometriosis.webp",
+   "orden": 1
+  },
+  {
+   "id": "fertilidad",
+   "nombre": "Atención fertilidad",
+   "descripcion": "Quiero quedar embarazada",
+   "corto": "fertilidad",
+   "imagen": "/img/categorias/fertilidad.webp",
+   "orden": 2
+  },
+  {
+   "id": "gestantes",
+   "nombre": "Atención gestantes + ecografías generales",
+   "descripcion": "Control prenatal y ecografías",
+   "corto": "gestantes",
+   "imagen": "/img/categorias/gestantes.webp",
+   "orden": 3
+  },
+  {
+   "id": "ginecologia",
+   "nombre": "Atención ginecológica (área mujer)",
+   "descripcion": "Consultas, Pap, paquetes y ecografías",
+   "corto": "ginecologia",
+   "imagen": "/img/categorias/ginecologia.webp",
+   "orden": 4
+  },
+  {
+   "id": "especializadas",
+   "nombre": "Ecografías especializadas gestantes",
+   "descripcion": "Genética, morfológica y crecimiento",
+   "corto": "especializadas",
+   "imagen": "/img/categorias/ecografias-especializadas.webp",
+   "orden": 5
+  }
+ ],
+ "servicios": [
+  {
+   "id": "consulta-eco-endometriosis",
+   "categoria": "endometriosis",
+   "orden": 1,
+   "nombre": "Consulta + ecografía de endometriosis",
+   "descripcion": "Ecografía especializada y más profunda que la ecografía ginecológica común. Sirve para buscar focos de endometriosis, que es cuando el tejido que normalmente está dentro del útero crece fuera de él (en ovarios, vejiga, intestino, etc.), causando dolor e inflamación.\nLas indicaciones que debes tener en cuenta un día antes de esta ecografía se mostrarán una vez confirmada tu cita.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 400,
+   "duracionMin": 45,
+   "copiaDe": "eco-endometriosis",
+   "corto": "endometriosis-consulta"
+  },
+  {
+   "id": "eco-endometriosis",
+   "categoria": "endometriosis",
+   "orden": 2,
+   "nombre": "Ecografía de endometriosis",
+   "descripcion": "Ecografía especializada y más profunda que la ecografía ginecológica común. Sirve para buscar focos de endometriosis, que es cuando el tejido que normalmente está dentro del útero crece fuera de él (en ovarios, vejiga, intestino, etc.), causando dolor e inflamación.\nLas indicaciones que debes tener en cuenta un día antes de esta ecografía se mostrarán una vez confirmada tu cita.",
+   "sinConsulta": true,
+   "sugerir": "consulta-eco-endometriosis",
+   "precio": 350,
+   "duracionMin": 45
+  },
+  {
+   "id": "fertilidad-tv5d",
+   "categoria": "fertilidad",
+   "orden": 1,
+   "nombre": "Consulta fertilidad + ecografía transvaginal 5D",
+   "descripcion": "¿Estás buscando quedar embarazada y no puedes?\nLa consulta de fertilidad trata los problemas ginecológicos u hormonales que impiden a la mujer quedar embarazada. La mujer y su pareja reciben orientación sobre todo el proceso y el tratamiento a seguir, con el objetivo de conseguir un embarazo. Además, se realiza una ecografía transvaginal reconstructiva en 5D que permite observar la estructura del útero, del endometrio y de los ovarios.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 300,
+   "duracionMin": 45
+  },
+  {
+   "id": "fertilidad-chequeo",
+   "categoria": "fertilidad",
+   "orden": 2,
+   "nombre": "Consulta fertilidad + chequeo ginecológico",
+   "descripcion": "¿Estás buscando quedar embarazada y no puedes? La consulta de fertilidad trata los problemas ginecológicos u hormonales que impiden a la mujer quedar embarazada.\nEste servicio incluye:\n- Consulta de fertilidad y tratamiento\n- Ecografía transvaginal 5D\n- Pap (citología líquida)\n- IVAA\n- Colposcopia (test de Schiller)",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 500,
+   "duracionMin": 45
+  },
+  {
+   "id": "seguimiento-folicular",
+   "categoria": "fertilidad",
+   "orden": 3,
+   "nombre": "Seguimiento folicular ecográfico",
+   "descripcion": "Ecografía transvaginal que sirve para medir el crecimiento de los folículos en los ovarios y saber el momento exacto de la ovulación. El costo varía según el tiempo desde tu última consulta.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 50,
+   "duracionMin": 15
+  },
+  {
+   "id": "consulta-hycosy",
+   "categoria": "fertilidad",
+   "orden": 4,
+   "nombre": "Consulta + HyCoSy (permeabilidad de trompas)",
+   "descripcion": "Comprueba si tus trompas están abiertas. Se realiza del día 6 al 11 del ciclo. Incluye consulta y tratamiento.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 700,
+   "duracionMin": 45,
+   "copiaDe": "hycosy",
+   "corto": "hycosy-consulta"
+  },
+  {
+   "id": "hycosy",
+   "categoria": "fertilidad",
+   "orden": 5,
+   "nombre": "HyCoSy (permeabilidad de trompas)",
+   "descripcion": "Comprueba si tus trompas están abiertas. Se realiza del día 6 al 11 del ciclo. Incluye informe.",
+   "sinConsulta": true,
+   "sugerir": "consulta-hycosy",
+   "precio": 600,
+   "duracionMin": 30
+  },
+  {
+   "id": "consulta-embarazo-eco",
+   "categoria": "gestantes",
+   "orden": 1,
+   "nombre": "Consulta de embarazo + ecografía de embarazo",
+   "descripcion": "La evaluación ecográfica puede ser vía transvaginal o vía abdominal, según el tiempo de gestación que tengas.\nEl servicio incluye:\n- Consulta de embarazo, tratamiento y orientación\n- Ecografía en alta definición (informe ecográfico impreso, imágenes impresas e imágenes enviadas a tu correo electrónico)",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 250,
+   "duracionMin": 30
+  },
+  {
+   "id": "inicio-control-prenatal",
+   "categoria": "gestantes",
+   "orden": 2,
+   "nombre": "Inicio de control prenatal",
+   "descripcion": "Para gestantes que desean iniciar por primera vez su control prenatal. Incluye:\n- Apertura de carné prenatal y toma de signos vitales\n- Consulta de embarazo, tratamiento y orientación\n- Ecografía en alta definición (informe ecográfico impreso, imágenes impresas e imágenes enviadas a tu correo electrónico)\nLas citas de las gestantes que llevan control prenatal se envían a fin de cada mes.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 250,
+   "duracionMin": 45
+  },
+  {
+   "id": "control-prenatal-mensual",
+   "categoria": "gestantes",
+   "orden": 3,
+   "nombre": "Control prenatal mensual",
+   "descripcion": "Para gestantes que llevan su control prenatal de manera mensual, siempre que ya hayan tenido su primera atención.\nSi eres gestante nueva y deseas empezar tu control prenatal, elige el servicio *Inicio de control prenatal*.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 200,
+   "duracionMin": 30
+  },
+  {
+   "id": "eco-tv-obstetrica-5d",
+   "categoria": "gestantes",
+   "orden": 4,
+   "nombre": "Ecografía transvaginal obstétrica 5D",
+   "descripcion": "Se realiza desde las 6 hasta las 11 semanas de gestación.\nDisfruta y llévate grandes recuerdos con las maravillosas imágenes de tu bebé en sus primeras semanas. La tecnología nos muestra impresionantes tomas del saco gestacional y del embrión, y permite detectar hematomas u otras patologías que pueden presentarse al inicio de la gestación.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 150,
+   "duracionMin": 15
+  },
+  {
+   "id": "eco-obstetrica-control",
+   "categoria": "gestantes",
+   "orden": 5,
+   "nombre": "Ecografía obstétrica de control",
+   "descripcion": "Se realiza a partir de las 12 semanas de gestación hasta las 40 semanas.\nEcografía de control durante el embarazo, donde se toman las medidas generales del bebé, como peso, líquido amniótico y latidos cardíacos, entre otros.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 150,
+   "duracionMin": 15
+  },
+  {
+   "id": "eco-sexo-5d",
+   "categoria": "gestantes",
+   "orden": 6,
+   "nombre": "Ecografía revelación de sexo fetal 5D",
+   "descripcion": "Se realiza a partir de las 17 semanas de gestación.\nLa revelación del sexo de tu bebé es uno de los momentos más esperados por los papás y la familia; te acompañamos en esta gran experiencia. Además, realizamos el informe ecográfico con las medidas generales del bebé.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 150,
+   "duracionMin": 15
+  },
+  {
+   "id": "eco-caritas-5d",
+   "categoria": "gestantes",
+   "orden": 7,
+   "nombre": "Ecografía 5D - caritas fetales",
+   "descripcion": "Se realiza desde las 28 hasta las 32 semanas de gestación.\nLa ecografía 5D o sesión de caritas fetales es un estudio ecográfico avanzado que logra una reconstrucción más definida y realista de la carita del bebé, y permite captar videos en tiempo real extremadamente realistas.\nIncluye: informe e imágenes impresas a color, y video e imágenes en MP4/JPG enviados a tu correo electrónico.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 250,
+   "duracionMin": 20
+  },
+  {
+   "id": "consulta-ginecologica",
+   "categoria": "ginecologia",
+   "orden": 1,
+   "nombre": "Consulta ginecológica",
+   "descripcion": "La consulta ginecológica consiste en escuchar tus molestias, aclarar tus dudas sobre tu caso, hacer la revisión ginecológica del cuello uterino y brindarte el tratamiento correspondiente.\nSi deseas realizarte Pap, ecografía u otros procedimientos, tienen otro costo.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 150,
+   "duracionMin": 30
+  },
+  {
+   "id": "consulta-eco-tv",
+   "categoria": "ginecologia",
+   "orden": 2,
+   "nombre": "Consulta ginecológica + ecografía transvaginal",
+   "descripcion": "Este paquete incluye la consulta, donde indicas todas tus molestias y te brindan el tratamiento apropiado de acuerdo con tu diagnóstico, además de realizarte la ecografía transvaginal.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 200,
+   "duracionMin": 30,
+   "copiaDe": "eco-tv-ginecologica",
+   "corto": "transvaginal-consulta"
+  },
+  {
+   "id": "paquete-gine-mamaria",
+   "categoria": "ginecologia",
+   "orden": 3,
+   "nombre": "Paquete ginecológico + ecografía mamaria",
+   "descripcion": "Incluye:\n- Consulta ginecológica\n- Ecografía transvaginal\n- Pap\n- IVAA\n- Ecografía mamaria\n- Colposcopia (test de Schiller)",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 500,
+   "duracionMin": 45
+  },
+  {
+   "id": "paquete-ginecologico",
+   "categoria": "ginecologia",
+   "orden": 4,
+   "nombre": "Paquete ginecológico",
+   "descripcion": "Incluye:\n- Consulta ginecológica\n- Ecografía transvaginal\n- Pap\n- IVAA\n- Colposcopia (test de Schiller)\nLa colposcopia es la observación del cuello uterino después de colocar un líquido llamado lugol. Cuando el cuello uterino está sano, se pinta todo de color marrón; si hay lesiones o cambios, el lugol no pinta esas áreas, y el profesional te lo explica.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 350,
+   "duracionMin": 30
+  },
+  {
+   "id": "consulta-pap-ivaa-schiller",
+   "categoria": "ginecologia",
+   "orden": 5,
+   "nombre": "Consulta + Pap (citología líquida) + IVAA + test de Schiller (colposcopia)",
+   "descripcion": "El Papanicolaou en base líquida es una versión mejorada: ofrece mayor precisión para detectar posibles lesiones precancerosas del cuello uterino.\nEl IVAA es la observación del cuello uterino después de colocar un líquido llamado ácido acético, para descartar posibles lesiones.\nEl test de Schiller es la observación con lugol, que tiñe el tejido del cuello uterino y revela posibles lesiones.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 250,
+   "duracionMin": 25
+  },
+  {
+   "id": "consulta-pap-ivaa",
+   "categoria": "ginecologia",
+   "orden": 6,
+   "nombre": "Consulta + Papanicolaou (citología líquida) + IVAA",
+   "descripcion": "El Papanicolaou en base líquida es una versión mejorada: ofrece mayor precisión para detectar posibles lesiones precancerosas del cuello uterino.\nEl IVAA es la observación del cuello uterino después de colocar un líquido transparente llamado ácido acético, para descartar posibles lesiones.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 220,
+   "duracionMin": 25
+  },
+  {
+   "id": "consulta-tv-mamaria",
+   "categoria": "ginecologia",
+   "orden": 7,
+   "nombre": "Consulta + ecografía transvaginal + ecografía mamaria",
+   "descripcion": "- *Consulta ginecológica:* evaluación y tratamiento de tus molestias.\n- *Ecografía transvaginal:* imágenes de alta resolución de los órganos pélvicos; útil para diagnosticar quistes de ovario, miomas, pólipos, infecciones, endometriosis y tumores, entre otros.\n- *Ecografía mamaria:* imágenes de alta resolución; útil para diagnosticar quistes y otras masas sólidas.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 300,
+   "duracionMin": 45
+  },
+  {
+   "id": "consulta-eco-mamaria",
+   "categoria": "ginecologia",
+   "orden": 8,
+   "nombre": "Consulta + ecografía mamaria",
+   "descripcion": "La ecografía puede mostrar masas o tumores no cancerosos, como quistes o fibroadenomas, entre otros.\nEste paquete incluye la consulta más el tratamiento de acuerdo con tu diagnóstico ecográfico.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 250,
+   "duracionMin": 30,
+   "copiaDe": "eco-mamaria",
+   "corto": "mamaria-consulta"
+  },
+  {
+   "id": "consulta-anticonceptivos",
+   "categoria": "ginecologia",
+   "orden": 9,
+   "nombre": "Consulta - métodos anticonceptivos",
+   "descripcion": "La planificación familiar es el derecho y la capacidad de las personas para decidir cuántos hijos tener y cuándo tenerlos. La elección de tu método anticonceptivo debe basarse en su efectividad, sus riesgos, su facilidad de uso y la orientación de un profesional de la salud. Si aún no sabes qué método usar, elige este servicio para una mejor orientación.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 150,
+   "duracionMin": 30
+  },
+  {
+   "id": "eco-tv-ginecologica",
+   "categoria": "ginecologia",
+   "orden": 10,
+   "nombre": "Ecografía transvaginal ginecológica",
+   "descripcion": "No incluye consulta ni tratamiento. Este estudio ecográfico sirve para evaluar y observar los órganos del área pélvica, con el fin de diagnosticar enfermedades como ovarios poliquísticos o miomas, entre otros.\nIncluye entrega de informe ecográfico.",
+   "sinConsulta": true,
+   "sugerir": "consulta-eco-tv",
+   "precio": 100,
+   "duracionMin": 15
+  },
+  {
+   "id": "eco-mamaria",
+   "categoria": "ginecologia",
+   "orden": 11,
+   "nombre": "Ecografía mamaria",
+   "descripcion": "La ecografía puede mostrar masas o tumores no cancerosos, como quistes o fibroadenomas, entre otros.\nSolo incluye la entrega del informe y la explicación de lo que se observa en la ecografía. La consulta o el tratamiento tienen otro costo.",
+   "sinConsulta": true,
+   "sugerir": "consulta-eco-mamaria",
+   "precio": 150,
+   "duracionMin": 20
+  },
+  {
+   "id": "consulta-histerosonografia",
+   "categoria": "ginecologia",
+   "orden": 12,
+   "nombre": "Consulta + histerosonografía",
+   "descripcion": "Revisa el interior del útero: pólipos, miomas. Se realiza del día 6 al 10 del ciclo. Incluye consulta y tratamiento.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 500,
+   "duracionMin": 45,
+   "copiaDe": "histerosonografia",
+   "corto": "histerosonografia-consulta"
+  },
+  {
+   "id": "histerosonografia",
+   "categoria": "ginecologia",
+   "orden": 13,
+   "nombre": "Histerosonografía",
+   "descripcion": "Revisa el interior del útero: pólipos, miomas. Se realiza del día 6 al 10 del ciclo. Incluye informe.",
+   "sinConsulta": true,
+   "sugerir": "consulta-histerosonografia",
+   "precio": 400,
+   "duracionMin": 30
+  },
+  {
+   "id": "consulta-eco-genetica",
+   "categoria": "especializadas",
+   "orden": 1,
+   "nombre": "Ecografía genética 5D + consulta (12 a 14 semanas)",
+   "descripcion": "Ecografía especializada que se sugiere realizar entre las 12 y 14 semanas de embarazo. Se evalúa el riesgo de anomalías cromosómicas, el riesgo de preeclampsia en la madre, entre otros factores; al identificarlos a tiempo se establece el plan adecuado para todo el seguimiento del embarazo.\nIncluye: consulta, ecografía 5D, estudio Doppler, informe e imágenes impresas a color, explicación de los hallazgos ecográficos, y video e imágenes en MP4/JPG enviados a tu correo electrónico.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 400,
+   "duracionMin": 45,
+   "copiaDe": "eco-genetica-5d",
+   "corto": "genetica-consulta"
+  },
+  {
+   "id": "eco-genetica-5d",
+   "categoria": "especializadas",
+   "orden": 2,
+   "nombre": "Ecografía genética 5D (12 a 14 semanas)",
+   "descripcion": "Ecografía especializada que se sugiere realizar entre las 12 y 14 semanas de embarazo. Se evalúa el riesgo de anomalías cromosómicas, el riesgo de preeclampsia en la madre, entre otros factores; al identificarlos a tiempo se establece el plan adecuado para todo el seguimiento del embarazo.\nIncluye: ecografía 5D, estudio Doppler, informe e imágenes impresas a color, explicación de los hallazgos ecográficos, y video e imágenes en MP4/JPG enviados a tu correo electrónico.",
+   "sinConsulta": true,
+   "sugerir": "consulta-eco-genetica",
+   "precio": 350,
+   "duracionMin": 30
+  },
+  {
+   "id": "consulta-eco-morfologica",
+   "categoria": "especializadas",
+   "orden": 3,
+   "nombre": "Ecografía morfológica 5D + consulta (20 a 24 semanas)",
+   "descripcion": "Ecografía especializada que se sugiere realizar entre las 20 y 24 semanas de embarazo. Ofrece información valiosa sobre el desarrollo del bebé mediante un rastreo minucioso de toda su anatomía.\nIncluye: consulta, ecografía 5D, estudio Doppler, informe e imágenes impresas a color, explicación de los hallazgos ecográficos, y video e imágenes de la ecografía en MP4/JPG enviados a tu correo electrónico por WeTransfer.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 400,
+   "duracionMin": 45,
+   "copiaDe": "eco-morfologica-5d",
+   "corto": "morfologica-consulta"
+  },
+  {
+   "id": "eco-morfologica-5d",
+   "categoria": "especializadas",
+   "orden": 4,
+   "nombre": "Ecografía morfológica 5D (20 a 24 semanas)",
+   "descripcion": "Ecografía especializada que se sugiere realizar entre las 20 y 24 semanas de embarazo. Ofrece información valiosa sobre el desarrollo del bebé mediante un rastreo minucioso de toda su anatomía.\nIncluye: ecografía 5D, estudio Doppler, informe e imágenes impresas a color, explicación de los hallazgos ecográficos, y video e imágenes de la ecografía en MP4/JPG enviados a tu correo electrónico por WeTransfer.",
+   "sinConsulta": true,
+   "sugerir": "consulta-eco-morfologica",
+   "precio": 350,
+   "duracionMin": 45
+  },
+  {
+   "id": "eco-crecimiento",
+   "categoria": "especializadas",
+   "orden": 5,
+   "nombre": "Ecografía de crecimiento fetal (28 a 32 y 35 a 37 semanas)",
+   "descripcion": "Ecografía especializada que es una herramienta fundamental para garantizar el bienestar de tu bebé. Permite observar con precisión el flujo sanguíneo del bebé y de la madre, el funcionamiento cardíaco y cerebral de tu bebé, y revisar la anatomía fetal, la placenta, el cordón umbilical y el líquido amniótico.\nIncluye: consulta, ecografía 5D, estudio Doppler, informe e imágenes impresas a color, explicación de los hallazgos ecográficos e imágenes enviadas a tu correo electrónico.",
+   "sinConsulta": false,
+   "sugerir": null,
+   "precio": 280,
+   "duracionMin": 25
+  }
+ ],
+ "grupos": [
+  {
+   "id": "paquetes",
+   "nombre": "Paquetes",
+   "corto": "paquetes",
+   "orden": 1,
+   "servicios": [
+    "paquete-ginecologico",
+    "paquete-gine-mamaria",
+    "fertilidad-chequeo"
+   ]
+  },
+  {
+   "id": "ecografias-especiales",
+   "nombre": "Ecografías especiales",
+   "corto": "ecografias-especiales",
+   "orden": 2,
+   "servicios": [
+    "consulta-eco-endometriosis",
+    "eco-endometriosis",
+    "consulta-eco-genetica",
+    "eco-genetica-5d",
+    "consulta-eco-morfologica",
+    "eco-morfologica-5d",
+    "eco-crecimiento",
+    "eco-caritas-5d"
+   ]
+  }
+ ]
+}

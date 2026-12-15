@@ -4,6 +4,7 @@
 // GET  ?vista=captura&id=…         → captura del abono de una cita
 // POST {accion:'confirmar'|'cancelar'|'avisada', id}
 // POST {accion:'corto', id, corto} → palabra del enlace corto del servicio (/s/<palabra>)
+// GET  ?vista=servicios → categorías, servicios y grupos · POST {accion:'catalogo', op, …} → editarlos (ver _lib/catalogo.js)
 // POST {accion:'asistira', id}  → la paciente confirmó por otro medio · {accion:'recuperar', id} → devuelve una hora liberada
 // POST {accion:'pago', id, revision:'recibido'|'no-llego'}
 // POST {accion:'consultorio', datos}
@@ -33,6 +34,7 @@ const watextos = require('./_lib/watextos');
 const pacientes = require('./_lib/pacientes');
 const { limiteDe } = require('./_lib/recordatorios');
 const enlaces = require('./_lib/enlaces');
+const catalogo = require('./_lib/catalogo');
 
 function claveValida(req) {
   const esperada = process.env.ADMIN_CLAVE || '';
@@ -136,11 +138,8 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && req.query.vista === 'citas') return res.status(200).json({ ok: true, ...(await listarCitas(db)) });
     if (req.method === 'GET' && req.query.vista === 'consultorio') return res.status(200).json({ ok: true, consultorio: await leerConsultorio(db) });
     if (req.method === 'GET' && req.query.vista === 'servicios') {
-      const snap = await db.collection('servicios').get();
-      const servicios = snap.docs.map((d) => ({ id: d.id, nombre: d.data().nombre, categoria: d.data().categoria, orden: d.data().orden || 0, activo: d.data().activo !== false, indicaciones: d.data().indicaciones || [], corto: enlaces.corto(d.id, d.data()) }))
-        .sort((a, b) => a.orden - b.orden);
-      const { textoEnlaceServicio } = await leerConsultorio(db);
-      return res.status(200).json({ ok: true, servicios, textoEnlaceServicio });
+      const [cat, { textoEnlaceServicio }] = await Promise.all([catalogo.vistaPanel(db), leerConsultorio(db)]);
+      return res.status(200).json({ ok: true, ...cat, textoEnlaceServicio });
     }
     if (req.method === 'GET' && req.query.vista === 'whatsapp') {
       const consultorio = await leerConsultorio(db);
@@ -336,6 +335,11 @@ module.exports = async (req, res) => {
       if (!snap.docs.some((d) => d.id === id)) return res.status(404).json({ ok: false, error: 'El servicio no existe.' });
       await db.doc(`servicios/${id}`).update({ corto: palabra });
       return res.status(200).json({ ok: true, corto: palabra });
+    }
+
+    if (body.accion === 'catalogo') {
+      try { return res.status(200).json({ ok: true, ...(await catalogo.accion(db, body)) }); }
+      catch (e) { if (e instanceof catalogo.Aviso) return res.status(e.status).json({ ok: false, error: e.message }); throw e; }
     }
 
     if (body.accion === 'indicaciones') {

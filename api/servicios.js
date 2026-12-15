@@ -1,9 +1,10 @@
 // GET /api/servicios — catálogo público de servicios activos (sin datos internos).
 // GET /api/servicios?corto=<palabra> — enlace corto /s/<palabra> (vercel.json) con vista previa para WhatsApp.
+// GET /api/servicios?cat=<palabra> · ?grupo=<palabra> — enlaces /c/<palabra> (categoría) y /g/<palabra> (grupo de servicios).
 // GET /api/servicios?logo=1 — logo del consultorio como imagen (vista previa de los enlaces).
 const { getDb } = require('./_lib/firebase');
-const categorias = require('../data/categorias.json');
 const { leerConsultorio, publico } = require('./_lib/consultorio');
+const catalogo = require('./_lib/catalogo');
 
 const enlaces = require('./_lib/enlaces');
 const { esc } = require('./_lib/correo');
@@ -21,13 +22,8 @@ async function logo(db, res) {
   return res.status(200).send(Buffer.from(m[2], 'base64'));
 }
 
-// /s/<palabra> → página mínima con título, descripción y logo (lo que lee WhatsApp) que lleva a /?servicio=<id>.
-async function enlaceCorto(db, palabra, res) {
-  const [snap, c] = await Promise.all([db.collection('servicios').get(), leerConsultorio(db)]);
-  const id = enlaces.buscar(snap.docs, palabra);
-  const serv = id ? snap.docs.find((d) => d.id === id).data() : null;
-  const destino = serv && serv.activo !== false ? `/?servicio=${encodeURIComponent(id)}` : '/';
-  const titulo = serv ? serv.nombre : `Reserva tu cita · ${c.nombre}`;
+// Página mínima con título, descripción y logo (lo que lee WhatsApp) que lleva a la reserva.
+function paginaEnlace(res, c, { titulo, destino, url }) {
   const desc = `Reserva tu cita en línea con el ${c.nombre}. Elige el día y la hora que te acomoden.`;
   const img = (c.logoVista || c.logo) ? `${BASE}/api/servicios?logo=1&v=${String((c.logoVista || c.logo).length)}` : null;
   res.setHeader('content-type', 'text/html; charset=utf-8');
@@ -40,11 +36,28 @@ async function enlaceCorto(db, palabra, res) {
 <meta property="og:site_name" content="${esc(c.nombre)}">
 <meta property="og:title" content="${esc(titulo)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${esc(BASE + '/s/' + enlaces.limpiar(palabra))}">
+<meta property="og:url" content="${esc(url)}">
 ${img ? `<meta property="og:image" content="${esc(img)}">\n<meta property="og:image:width" content="300">\n<meta property="og:image:height" content="300">` : ''}
 <meta http-equiv="refresh" content="0;url=${esc(destino)}">
 <script>location.replace(${JSON.stringify(destino)})</script>
 </head><body style="font:16px Arial,sans-serif;padding:24px"><a href="${esc(destino)}">Abrir la reserva</a></body></html>`);
+}
+
+// /s/<palabra> → /?servicio=<id>
+async function enlaceCorto(db, palabra, res) {
+  await catalogo.asegurar(db);
+  const [snap, c] = await Promise.all([db.collection('servicios').get(), leerConsultorio(db)]);
+  const id = enlaces.buscar(snap.docs, palabra);
+  const serv = id ? snap.docs.find((d) => d.id === id).data() : null;
+  const destino = serv && serv.activo !== false ? `/?servicio=${encodeURIComponent(id)}` : '/';
+  return paginaEnlace(res, c, { titulo: serv ? serv.nombre : `Reserva tu cita · ${c.nombre}`, destino, url: BASE + '/s/' + enlaces.limpiar(palabra) });
+}
+
+// /c/<palabra> → /?cat=<id> · /g/<palabra> → /?g=<id>
+async function enlaceLista(db, tipo, palabra, res) {
+  const [x, c] = await Promise.all([catalogo.buscarEnlace(db, tipo, palabra), leerConsultorio(db)]);
+  const destino = x ? `/?${tipo === 'c' ? 'cat' : 'g'}=${encodeURIComponent(x.id)}` : '/';
+  return paginaEnlace(res, c, { titulo: x ? x.nombre : `Reserva tu cita · ${c.nombre}`, destino, url: `${BASE}/${tipo}/${enlaces.limpiar(palabra)}` });
 }
 
 module.exports = async (req, res) => {
@@ -52,36 +65,12 @@ module.exports = async (req, res) => {
     const db = getDb();
     if (req.query && req.query.logo) return await logo(db, res);
     if (req.query && req.query.corto) return await enlaceCorto(db, String(req.query.corto), res);
-    const [snap, consultorio] = await Promise.all([
-      db.collection('servicios').where('activo', '==', true).get(),
-      leerConsultorio(db),
-    ]);
-    const servicios = snap.docs
-      .map((d) => {
-        const s = d.data();
-        return {
-          id: d.id,
-          orden: s.orden,
-          categoria: s.categoria,
-          nombre: s.nombre,
-          descripcion: s.descripcion,
-          detalle: s.detalle || '',
-          imagen: s.imagen || null,
-          duracionMin: s.duracionMin,
-          precio: s.precio,
-          consulta: s.consulta || null,
-          eg: s.eg || null,
-          indicaciones: s.indicaciones || [],
-          cierreDiaAnterior: s.cierreDiaAnterior || null,
-        };
-      })
-      .sort((a, b) => a.orden - b.orden);
+    if (req.query && req.query.cat) return await enlaceLista(db, 'c', String(req.query.cat), res);
+    if (req.query && req.query.grupo) return await enlaceLista(db, 'g', String(req.query.grupo), res);
+    const [cat, consultorio] = await Promise.all([catalogo.publico(db), leerConsultorio(db)]);
     // El catálogo cambia poco: se guarda 1 minuto en la red de Vercel.
     res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
-    // Solo categorías que tienen al menos un servicio activo, en su orden.
-    const usadas = new Set(servicios.map((s) => s.categoria));
-    const cats = categorias.filter((c) => usadas.has(c.categoria)).sort((a, b) => a.orden - b.orden);
-    res.status(200).json({ ok: true, consultorio: publico(consultorio), categorias: cats, servicios });
+    res.status(200).json({ ok: true, consultorio: publico(consultorio), ...cat });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }

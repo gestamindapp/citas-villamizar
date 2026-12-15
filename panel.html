@@ -131,6 +131,26 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
 .regFila:first-child{border-top:0}
 .regFila small{display:block;color:var(--soft);font-size:13px}
 .regFila .chp{width:96px;text-align:center}
+.sw-ch{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;font-size:15px}
+.sw-ch input{width:22px;height:22px;flex-shrink:0;margin:1px 0 0;accent-color:var(--blue-deep)}
+.sw-ch small{display:block;font-size:13px;color:var(--soft)}
+.sw-ch:has(input:checked){border-color:var(--blue-deep);background:var(--mist)}
+.ordFila{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.ordFila:first-child{border-top:0}
+.ordFila .flechas{display:flex;flex-direction:column;gap:2px;flex-shrink:0}
+.ordFila .flechas button{width:40px;height:26px;border-radius:7px;border:1.5px solid var(--line);background:#fff;color:var(--blue-deep);font-size:12px;cursor:pointer;padding:0}
+.ordFila .flechas button:disabled{opacity:.35;cursor:default}
+.ordFila .abrir{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;font:inherit;color:inherit;cursor:pointer}
+.ordFila .abrir strong{display:block;font-size:15px;line-height:1.3}
+.ordFila .abrir small{display:block;color:var(--soft);font-size:13px}
+.ordFila .abrir small.enl{color:var(--blue-deep)}
+.ordFila.pausado .abrir strong{color:var(--muted)}
+.minis{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 0 48px}
+.minis button,.minis a{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font:700 13px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer;text-decoration:none}
+.minis a.wa{border-color:#1E7F45;background:#1E7F45;color:#fff;margin:0}
+.gfCat{font:700 13px Mulish,sans-serif;color:var(--soft);margin:12px 0 4px}
+.gfItem{display:flex;gap:10px;align-items:center;padding:7px 0;font-size:14px;cursor:pointer}
+.gfItem input{width:20px;height:20px;flex-shrink:0;accent-color:var(--blue-deep);margin:0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -253,28 +273,125 @@ textarea{width:100%;font:inherit;padding:11px 12px;border:1.5px solid var(--line
     </div>
 
     <div id="tab-serv" hidden>
-      <section class="card">
-        <label class="campo" for="servSel">Servicio</label>
-        <select id="servSel"></select>
-        <div class="enlaceServ">
-          <label class="campo" style="margin-top:12px">Enlace directo para la paciente</label>
-          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <div id="sv-inicio">
+        <section class="card">
+          <p class="titulo">Categorías</p>
+          <p class="ayuda" style="margin-top:-6px">En este orden las ve la paciente. Cada una tiene su enlace para enviar por WhatsApp.</p>
+          <div id="catLista"></div>
+          <button type="button" class="btn2" id="catNueva" style="width:100%;border-style:dashed;margin-top:10px">+ Nueva categoría</button>
+        </section>
+        <section class="card">
+          <p class="titulo">Grupos para enviar</p>
+          <p class="ayuda" style="margin-top:-6px">Juntas servicios de cualquier categoría (por ejemplo "Paquetes") y envías un solo enlace.</p>
+          <div id="grpLista"></div>
+          <button type="button" class="btn2" id="grpNuevo" style="width:100%;border-style:dashed;margin-top:10px">+ Nuevo grupo</button>
+        </section>
+        <section class="card">
+          <p class="titulo">Servicios</p>
+          <label class="campo" for="svCat">Ver categoría</label>
+          <select id="svCat"></select>
+          <p class="ayuda" style="margin-top:8px">Ordénalos con ▲ ▼: así los verá la paciente. Toca un servicio para editarlo.</p>
+          <div id="svFilas"></div>
+          <button type="button" class="btn2" id="svNuevo" style="width:100%;border-style:dashed;margin-top:10px">+ Agregar servicio</button>
+        </section>
+      </div>
+
+      <div id="sv-ficha" hidden>
+        <button type="button" class="volver sv-volver">‹ Volver a la lista</button>
+        <section class="card cons">
+          <p class="titulo" id="fTitulo">Editar servicio</p>
+          <p class="sinResp" id="fPausado" hidden style="margin-top:0">Este servicio está <strong>pausado</strong>: las pacientes no lo ven.</p>
+          <label class="campo" for="fNombre">Nombre que ve la paciente</label>
+          <input id="fNombre" maxlength="140">
+          <div class="dos" style="margin:0">
+            <div><label class="campo" for="fCat">Categoría</label><select id="fCat"></select></div>
+            <div><label class="campo" for="fPos">Lugar en la lista</label><select id="fPos"></select></div>
+          </div>
+          <div class="dos" style="margin:0">
+            <div><label class="campo" for="fPrecio">Precio (S/)</label><input id="fPrecio" inputmode="decimal" maxlength="7" placeholder="Vacío = a consultar"></div>
+            <div><label class="campo" for="fDur">Duración (minutos)</label><input id="fDur" inputmode="numeric" maxlength="3"></div>
+          </div>
+          <label class="campo" for="fDesc">Descripción</label>
+          <textarea id="fDesc" rows="6" maxlength="2500"></textarea>
+          <label class="sw-ch" style="margin-top:14px"><input type="checkbox" id="fSin"> <span><strong>NO incluye consulta</strong><small>Sale la etiqueta gris "No incluye consulta" en la tarjeta.</small></span></label>
+          <div id="fSugBox">
+            <label class="campo" for="fSug">Si quiere consulta, sugerirle:</label>
+            <select id="fSug"></select>
+          </div>
+          <label class="sw-ch"><input type="checkbox" id="fGest"> <span><strong>Es para gestantes</strong><small>Le pide la fecha de su última regla y calcula las semanas.</small></span></label>
+          <div id="fSemBox">
+            <label class="campo" for="fSem">Semanas de embarazo permitidas</label>
+            <input id="fSem" maxlength="40" placeholder="Ej. 20-24  ·  28-32, 35-37  ·  vacío = cualquiera">
+          </div>
+          <label class="sw-ch"><input type="checkbox" id="fCierre"> <span><strong>Tiene preparación</strong><small>Solo se reserva hasta las 5 p. m. del día anterior.</small></span></label>
+          <label class="campo" for="fCorto">Enlace de este servicio</label>
+          <div style="display:flex;gap:8px;align-items:center">
             <span style="font-size:14px;color:var(--soft);white-space:nowrap">…/s/</span>
-            <input id="servCorto" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Palabra del enlace">
-            <button type="button" class="btn2" id="servCortoGuardar" style="white-space:nowrap">Guardar</button>
+            <input id="fCorto" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Palabra del enlace">
           </div>
-          <code id="servEnlace"></code>
-          <div class="acciones" style="margin-top:8px">
-            <button type="button" class="btn2" id="servCopiar">Copiar enlace</button>
-            <a class="btn2" id="servWa" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+          <div class="enlaceServ" style="margin-top:8px"><code id="fEnlace"></code>
+            <div class="acciones" style="margin-top:8px">
+              <button type="button" class="btn2" id="fCopiar">Copiar enlace</button>
+              <a class="btn2" id="fWa" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+            </div>
           </div>
-          <p class="vacio" style="margin-top:6px;font-size:13px">La paciente entra directo a este servicio y solo elige fecha y hora. Al pegarlo en WhatsApp se ve tu logo y el nombre del servicio. Puedes cambiar la palabra (solo letras, números y guiones).</p>
-        </div>
-        <p class="vacio" style="margin-top:8px;font-size:13px">Las indicaciones las ve la paciente al elegir el servicio, al confirmar su cita y en su correo.</p>
-      </section>
-      <div id="indLista"></div>
-      <button type="button" class="btn2" id="indAgregar" style="width:100%;border-style:dashed;margin-bottom:14px">+ Agregar indicación</button>
-      <button type="button" class="btn" id="indGuardar">Guardar indicaciones</button>
+          <p style="margin:16px 0 0"><button type="button" class="btn" id="fGuardar">Guardar cambios</button></p>
+        </section>
+        <section class="card">
+          <p class="titulo">Indicaciones</p>
+          <p class="vacio" style="font-size:13px;margin-top:-6px">Las ve la paciente al elegir el servicio, al confirmar su cita y en su correo.</p>
+        </section>
+        <div id="indLista"></div>
+        <button type="button" class="btn2" id="indAgregar" style="width:100%;border-style:dashed;margin-bottom:14px">+ Agregar indicación</button>
+        <button type="button" class="btn" id="indGuardar" style="margin-bottom:14px">Guardar indicaciones</button>
+        <section class="card">
+          <p class="titulo">Más acciones</p>
+          <div class="acciones" style="margin-top:0;flex-wrap:wrap">
+            <button type="button" class="btn2" id="fDuplicar">Duplicar</button>
+            <button type="button" class="btn2" id="fPausar">Pausar</button>
+          </div>
+          <p class="ayuda">Duplicar sirve para crear rápido la versión con (o sin) consulta: la copia queda pausada hasta que la revises y la actives.</p>
+          <button type="button" class="peligro" id="fBorrar" style="margin-top:6px">Borrar servicio</button>
+          <p class="ayuda">Solo se puede borrar si nunca tuvo citas. Si ya tuvo, páusalo.</p>
+        </section>
+      </div>
+
+      <div id="sv-cat" hidden>
+        <button type="button" class="volver sv-volver">‹ Volver a la lista</button>
+        <section class="card cons">
+          <p class="titulo" id="cfTitulo">Categoría</p>
+          <label class="campo" for="cfNombre">Nombre</label>
+          <input id="cfNombre" maxlength="80">
+          <label class="campo" for="cfDesc">Línea corta debajo del nombre (opcional)</label>
+          <input id="cfDesc" maxlength="90" placeholder="Ej. Consultas, Pap, paquetes y ecografías">
+          <label class="campo" for="cfCorto">Palabra del enlace</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span style="font-size:14px;color:var(--soft);white-space:nowrap">…/c/</span>
+            <input id="cfCorto" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Palabra del enlace">
+          </div>
+          <p style="margin:16px 0 0"><button type="button" class="btn" id="cfGuardar">Guardar</button></p>
+          <button type="button" class="peligro" id="cfBorrar" style="margin-top:12px">Borrar categoría</button>
+          <p class="ayuda">Solo se puede borrar cuando ya no tiene servicios.</p>
+        </section>
+      </div>
+
+      <div id="sv-grp" hidden>
+        <button type="button" class="volver sv-volver">‹ Volver a la lista</button>
+        <section class="card cons">
+          <p class="titulo" id="gfTitulo">Grupo</p>
+          <label class="campo" for="gfNombre">Nombre (lo ve la paciente como título)</label>
+          <input id="gfNombre" maxlength="80" placeholder="Ej. Paquetes">
+          <label class="campo" for="gfCorto">Palabra del enlace</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span style="font-size:14px;color:var(--soft);white-space:nowrap">…/g/</span>
+            <input id="gfCorto" maxlength="40" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Palabra del enlace">
+          </div>
+          <label class="campo">Servicios del grupo (salen en el orden del catálogo)</label>
+          <div id="gfServ"></div>
+          <p style="margin:16px 0 0"><button type="button" class="btn" id="gfGuardar">Guardar</button></p>
+          <button type="button" class="peligro" id="gfBorrar" style="margin-top:12px">Borrar grupo</button>
+        </section>
+      </div>
     </div>
 
     <form id="tab-cons" class="cons" hidden novalidate>
@@ -1106,8 +1223,193 @@ $('recAgregar').onclick = () => {
   ejemploRecordatorios();
 };
 
-// ---------- Servicios: indicaciones ----------
-let servicios = [], textoEnlace = '';
+// ---------- Servicios: categorías, grupos, servicios (orden y ficha) e indicaciones ----------
+let cat = { categorias: [], servicios: [], grupos: [] }, textoEnlace = '', svActual = null, cfActual = null, gfActual = null;
+const BASE_ENLACE = () => (location.hostname.endsWith('vercel.app') ? 'https://citas.danielvillamizar.com' : location.origin);
+const urlDe = (tipo, palabra) => `${BASE_ENLACE()}/${tipo}/${encodeURIComponent(palabra)}`;
+const waDe = (nombre, url) => `https://wa.me/?text=${encodeURIComponent(`${String(textoEnlace || '').replace(/\[servicio\]/gi, nombre)}\n${url}`)}`;
+const deCategoria = (id) => cat.servicios.filter((s) => s.categoria === id).sort((a, b) => a.orden - b.orden);
+async function copiar(url, nodo) {
+  try { await navigator.clipboard.writeText(url); aviso('Enlace copiado. Pégalo en el chat de la paciente.', 'ok'); }
+  catch (e) { // navegadores sin permiso de portapapeles: se selecciona para copiar a mano
+    if (nodo) { const r = document.createRange(); r.selectNodeContents(nodo); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+    aviso('Mantén presionado el enlace y elige "Copiar".', 'ok');
+  }
+}
+function verSv(id) {
+  for (const v of ['sv-inicio', 'sv-ficha', 'sv-cat', 'sv-grp']) $(v).hidden = v !== id;
+  if (id === 'sv-inicio') pintarInicio();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.sv-volver').forEach((b) => { b.onclick = () => verSv('sv-inicio'); });
+
+function flechas(i, total, mover) {
+  const f = el('div', 'flechas');
+  const sube = el('button', null, '▲'); sube.type = 'button'; sube.setAttribute('aria-label', 'Subir'); sube.disabled = i === 0; sube.onclick = () => mover(i, i - 1);
+  const baja = el('button', null, '▼'); baja.type = 'button'; baja.setAttribute('aria-label', 'Bajar'); baja.disabled = i === total - 1; baja.onclick = () => mover(i, i + 1);
+  f.append(sube, baja);
+  return f;
+}
+function filaEnlace(nombre, url) {
+  const m = el('div', 'minis');
+  const c = el('button', null, 'Copiar enlace'); c.type = 'button'; c.onclick = () => copiar(url);
+  const w = el('a', 'wa', 'Enviar por WhatsApp'); w.href = waDe(nombre, url); w.target = '_blank'; w.rel = 'noopener';
+  m.append(c, w);
+  return m;
+}
+async function guardarOrden(op, datos) {
+  try { await api('POST', { accion: 'catalogo', op, ...datos }); aviso('Orden guardado. Tus pacientes lo verán en 1 minuto.', 'ok'); }
+  catch (e) { aviso(e.message, 'err'); await cargarServicios(); }
+}
+
+function pintarInicio() {
+  // Categorías
+  const cats = cat.categorias;
+  $('catLista').replaceChildren(...cats.map((c, i) => {
+    const caja = el('div');
+    const fila = el('div', 'ordFila');
+    const n = cat.servicios.filter((s) => s.categoria === c.id && s.activo).length;
+    const abrir = el('button', 'abrir'); abrir.type = 'button';
+    abrir.append(el('strong', null, c.nombre), el('small', null, `${n} servicio${n === 1 ? '' : 's'} visibles · Editar`), el('small', 'enl', urlDe('c', c.corto).replace(/^https?:\/\//, '')));
+    abrir.onclick = () => abrirCategoria(c.id);
+    fila.append(flechas(i, cats.length, (de, a) => {
+      const [x] = cats.splice(de, 1); cats.splice(a, 0, x); pintarInicio();
+      guardarOrden('ordenar-categorias', { ids: cats.map((y) => y.id) });
+    }), abrir);
+    caja.append(fila, filaEnlace(c.nombre, urlDe('c', c.corto)));
+    return caja;
+  }));
+  // Grupos
+  $('grpLista').replaceChildren(...(cat.grupos.length ? cat.grupos.map((g) => {
+    const caja = el('div'); caja.style.cssText = 'padding:8px 0;border-top:1px solid var(--line)';
+    const abrir = el('button', 'abrir'); abrir.type = 'button'; abrir.style.cssText = 'width:100%;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer';
+    abrir.append(el('strong', null, g.nombre), el('small', null, `${g.servicios.length} servicio${g.servicios.length === 1 ? '' : 's'} · Editar`));
+    abrir.lastChild.style.cssText = 'display:block;color:var(--soft);font-size:13px';
+    const enl = el('small', null, urlDe('g', g.corto).replace(/^https?:\/\//, '')); enl.style.cssText = 'display:block;color:var(--blue-deep);font-size:13px';
+    abrir.append(enl);
+    abrir.onclick = () => abrirGrupo(g.id);
+    const m = filaEnlace(g.nombre, urlDe('g', g.corto)); m.style.marginLeft = '0';
+    caja.append(abrir, m);
+    return caja;
+  }) : [el('p', 'vacio', 'Aún no hay grupos.')]));
+  if ($('grpLista').firstChild && $('grpLista').firstChild.style) $('grpLista').firstChild.style.borderTop = '0';
+  // Servicios de la categoría elegida
+  const antes = $('svCat').value;
+  $('svCat').replaceChildren(...cats.map((c) => { const o = el('option', null, `${c.nombre} · ${cat.servicios.filter((s) => s.categoria === c.id).length}`); o.value = c.id; return o; }));
+  if (antes && cats.some((c) => c.id === antes)) $('svCat').value = antes;
+  pintarFilas();
+}
+function pintarFilas() {
+  const id = $('svCat').value;
+  const lista = deCategoria(id);
+  $('svFilas').replaceChildren(...(lista.length ? lista.map((s, i) => {
+    const fila = el('div', 'ordFila' + (s.activo ? '' : ' pausado'));
+    const abrir = el('button', 'abrir'); abrir.type = 'button';
+    const extra = [s.precio == null ? 'a consultar' : 'S/ ' + s.precio, `${s.duracionMin} min`, s.sinConsulta && 'sin consulta', !s.activo && 'PAUSADO'].filter(Boolean).join(' · ');
+    abrir.append(el('strong', null, s.nombre), el('small', null, extra));
+    abrir.onclick = () => abrirServicio(s.id);
+    fila.append(flechas(i, lista.length, (de, a) => {
+      const [x] = lista.splice(de, 1); lista.splice(a, 0, x);
+      lista.forEach((y, k) => { y.orden = k + 1; });
+      pintarFilas();
+      guardarOrden('ordenar-servicios', { categoria: id, ids: lista.map((y) => y.id) });
+    }), abrir);
+    return fila;
+  }) : [el('p', 'vacio', 'Esta categoría no tiene servicios.')]));
+}
+$('svCat').onchange = pintarFilas;
+
+// ----- Ficha de un servicio -----
+function opciones(sel, pares, valor) {
+  sel.replaceChildren(...pares.map(([v, t]) => { const o = el('option', null, t); o.value = v; return o; }));
+  if (valor != null) sel.value = String(valor);
+}
+function pintarPosiciones() {
+  const total = deCategoria($('fCat').value).filter((s) => s.id !== svActual.id).length + 1;
+  const propia = $('fCat').value === svActual.categoria ? deCategoria(svActual.categoria).findIndex((s) => s.id === svActual.id) + 1 : total;
+  opciones($('fPos'), Array.from({ length: total }, (_, i) => [i + 1, i === 0 ? '1 (primero)' : i === total - 1 ? `${i + 1} (último)` : String(i + 1)]), propia);
+}
+function pintarEnlaceFicha() {
+  const url = urlDe('s', enlaceLimpio($('fCorto').value) || svActual.corto);
+  $('fEnlace').textContent = url;
+  $('fWa').href = waDe($('fNombre').value || svActual.nombre, url);
+}
+const enlaceLimpio = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+function abrirServicio(id) {
+  const s = cat.servicios.find((x) => x.id === id);
+  if (!s) return;
+  svActual = s;
+  $('fTitulo').textContent = 'Editar: ' + s.nombre;
+  $('fPausado').hidden = s.activo;
+  $('fNombre').value = s.nombre;
+  opciones($('fCat'), cat.categorias.map((c) => [c.id, c.nombre]), s.categoria);
+  pintarPosiciones();
+  $('fPrecio').value = s.precio == null ? '' : s.precio;
+  $('fDur').value = s.duracionMin;
+  $('fDesc').value = s.descripcion; if ($('fDesc').pintarPrevia) $('fDesc').pintarPrevia();
+  $('fSin').checked = s.sinConsulta;
+  opciones($('fSug'), [['', '— No sugerir —'], ...cat.servicios.filter((x) => x.id !== s.id && !x.sinConsulta).map((x) => [x.id, x.nombre + (x.activo ? '' : ' (pausado)')])], s.sugerir || '');
+  $('fGest').checked = !!s.eg;
+  $('fSem').value = s.eg && s.eg.rangos ? s.eg.rangos.map(([a, b]) => `${a}-${b}`).join(', ') : '';
+  $('fCierre').checked = !!s.cierreDiaAnterior;
+  $('fCorto').value = s.corto;
+  pintarEnlaceFicha(); pintarCasillas();
+  $('fPausar').textContent = s.activo ? 'Pausar (ocultar a las pacientes)' : 'Activar (mostrar a las pacientes)';
+  $('indLista').replaceChildren(...s.indicaciones.map(itemIndicacion));
+  if (!s.indicaciones.length) $('indLista').append(el('p', 'vacio', 'Este servicio aún no tiene indicaciones.'));
+  verSv('sv-ficha');
+}
+function pintarCasillas() { $('fSugBox').hidden = !$('fSin').checked; $('fSemBox').hidden = !$('fGest').checked; }
+$('fSin').onchange = $('fGest').onchange = pintarCasillas;
+$('fCat').onchange = pintarPosiciones;
+$('fCorto').oninput = $('fNombre').oninput = pintarEnlaceFicha;
+$('fCopiar').onclick = () => copiar($('fEnlace').textContent, $('fEnlace'));
+ponerEditor($('fDesc'));
+$('fGuardar').onclick = async () => {
+  const datos = {
+    nombre: $('fNombre').value, categoria: $('fCat').value, precio: $('fPrecio').value.trim().replace(',', '.'), duracionMin: Number($('fDur').value),
+    descripcion: $('fDesc').value, sinConsulta: $('fSin').checked, sugerir: $('fSug').value || null,
+    gestante: $('fGest').checked, semanas: $('fSem').value, cierreDiaAnterior: $('fCierre').checked, corto: $('fCorto').value,
+  };
+  $('fGuardar').disabled = true;
+  try {
+    await api('POST', { accion: 'catalogo', op: 'guardar-servicio', id: svActual.id, datos, posicion: Number($('fPos').value) });
+    aviso('Servicio guardado. Tus pacientes verán el cambio en 1 minuto.', 'ok');
+    await cargarServicios(); abrirServicio(svActual.id);
+  } catch (e) { aviso(e.message, 'err'); }
+  $('fGuardar').disabled = false;
+};
+$('fDuplicar').onclick = async () => {
+  try {
+    const r = await api('POST', { accion: 'catalogo', op: 'duplicar', id: svActual.id });
+    await cargarServicios(); abrirServicio(r.id);
+    aviso('Copia creada y pausada. Cámbiale el nombre, el precio y lo que haga falta, guarda y luego actívala.', 'ok');
+  } catch (e) { aviso(e.message, 'err'); }
+};
+$('fPausar').onclick = async () => {
+  try {
+    await api('POST', { accion: 'catalogo', op: 'estado-servicio', id: svActual.id, activo: !svActual.activo });
+    aviso(svActual.activo ? 'Servicio pausado: las pacientes ya no lo ven. Las citas tomadas siguen igual.' : 'Servicio activado: las pacientes lo verán en 1 minuto.', 'ok');
+    await cargarServicios(); abrirServicio(svActual.id);
+  } catch (e) { aviso(e.message, 'err'); }
+};
+$('fBorrar').onclick = async () => {
+  if (!confirm(`¿Borrar "${svActual.nombre}"? No se puede deshacer.`)) return;
+  try {
+    await api('POST', { accion: 'catalogo', op: 'borrar-servicio', id: svActual.id });
+    aviso('Servicio borrado.', 'ok');
+    await cargarServicios(); verSv('sv-inicio');
+  } catch (e) { aviso(e.message, 'err'); }
+};
+$('svNuevo').onclick = async () => {
+  try {
+    const r = await api('POST', { accion: 'catalogo', op: 'nuevo-servicio', categoria: $('svCat').value, nombre: 'Servicio nuevo' });
+    await cargarServicios(); abrirServicio(r.id);
+    aviso('Servicio creado y pausado. Completa los datos, guarda y luego actívalo.', 'ok');
+  } catch (e) { aviso(e.message, 'err'); }
+};
+
+// Indicaciones del servicio (título + texto con formato *negrita* _cursiva_ - lista)
 function itemIndicacion(i) {
   const caja = el('div', 'indItem');
   const f1 = el('div', 'fila1');
@@ -1122,52 +1424,6 @@ function itemIndicacion(i) {
   ponerEditor(ta);
   return caja;
 }
-function pintarServicio() {
-  const s = servicios.find((x) => x.id === $('servSel').value);
-  $('indLista').replaceChildren(...(s ? s.indicaciones : []).map(itemIndicacion));
-  if (s && !s.indicaciones.length) $('indLista').append(el('p', 'vacio', 'Este servicio aún no tiene indicaciones.'));
-  pintarEnlace(s);
-}
-// Enlace directo a un servicio: la paciente entra con el servicio ya elegido (index.html lee ?servicio=).
-function pintarEnlace(s) {
-  const base = location.hostname.endsWith('vercel.app') ? 'https://citas.danielvillamizar.com' : location.origin;
-  const url = s ? `${base}/s/${encodeURIComponent(s.corto || s.id)}` : '';
-  $('servCorto').value = s ? s.corto || s.id : '';
-  $('servEnlace').dataset.url = url;
-  $('servEnlace').textContent = url + (s && !s.activo ? '  (servicio pausado: la paciente verá la lista de servicios)' : '');
-  const nombre = s ? s.nombre.replace(/\s*\(.*\)\s*$/, '') : '';
-  const msj = String(textoEnlace || '').replace(/\[servicio\]/gi, nombre);
-  $('servWa').href = `https://wa.me/?text=${encodeURIComponent(`${msj}\n${url}`)}`;
-}
-$('servCortoGuardar').onclick = async () => {
-  const s = servicios.find((x) => x.id === $('servSel').value);
-  if (!s) return;
-  $('servCortoGuardar').disabled = true;
-  try {
-    const r = await api('POST', { accion: 'corto', id: s.id, corto: $('servCorto').value });
-    s.corto = r.corto; pintarEnlace(s);
-    aviso(`Listo: el enlace ahora termina en /s/${r.corto}. El anterior deja de funcionar.`, 'ok');
-  } catch (e) { aviso(e.message, 'err'); }
-  $('servCortoGuardar').disabled = false;
-};
-$('servCopiar').onclick = async () => {
-  const url = $('servEnlace').dataset.url;
-  try { await navigator.clipboard.writeText(url); aviso('Enlace copiado. Pégalo en el chat de la paciente.', 'ok'); }
-  catch (e) { // navegadores sin permiso de portapapeles: se selecciona para copiar a mano
-    const r = document.createRange(); r.selectNodeContents($('servEnlace')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
-    aviso('Mantén presionado el enlace y elige "Copiar".', 'ok');
-  }
-};
-async function cargarServicios() {
-  const d = await api('GET', 'vista=servicios');
-  const antes = $('servSel').value;
-  servicios = d.servicios;
-  textoEnlace = d.textoEnlaceServicio || '';
-  $('servSel').replaceChildren(...servicios.map((s) => { const o = el('option', null, s.nombre + (s.activo ? '' : ' (pausado)') + (s.indicaciones.length ? ` · ${s.indicaciones.length}` : '')); o.value = s.id; return o; }));
-  if (antes && servicios.some((s) => s.id === antes)) $('servSel').value = antes;
-  pintarServicio();
-}
-$('servSel').onchange = pintarServicio;
 $('indAgregar').onclick = () => {
   $('indLista').querySelectorAll('p.vacio').forEach((p) => p.remove());
   const it = itemIndicacion({}); $('indLista').append(it); it.querySelector('.tit').focus();
@@ -1176,12 +1432,84 @@ $('indGuardar').onclick = async () => {
   const indicaciones = [...$('indLista').querySelectorAll('.indItem')].map((c) => ({ titulo: c.querySelector('.tit').value, texto: c.querySelector('.txt').value }));
   $('indGuardar').disabled = true;
   try {
-    await api('POST', { accion: 'indicaciones', id: $('servSel').value, indicaciones });
+    await api('POST', { accion: 'indicaciones', id: svActual.id, indicaciones });
     aviso('Indicaciones guardadas. Tus pacientes las verán en 1 minuto.', 'ok');
-    await cargarServicios();
+    await cargarServicios(); abrirServicio(svActual.id);
   } catch (e) { aviso(e.message, 'err'); }
   $('indGuardar').disabled = false;
 };
+
+// ----- Categoría -----
+function abrirCategoria(id) {
+  cfActual = id ? cat.categorias.find((c) => c.id === id) : null;
+  $('cfTitulo').textContent = cfActual ? 'Editar categoría' : 'Nueva categoría';
+  $('cfNombre').value = cfActual ? cfActual.nombre : '';
+  $('cfDesc').value = cfActual ? cfActual.descripcion : '';
+  $('cfCorto').value = cfActual ? cfActual.corto : '';
+  $('cfBorrar').hidden = !cfActual;
+  verSv('sv-cat');
+}
+$('catNueva').onclick = () => abrirCategoria(null);
+$('cfGuardar').onclick = async () => {
+  $('cfGuardar').disabled = true;
+  try {
+    const r = await api('POST', { accion: 'catalogo', op: 'guardar-categoria', id: cfActual ? cfActual.id : null, nombre: $('cfNombre').value, descripcion: $('cfDesc').value, corto: $('cfCorto').value || $('cfNombre').value });
+    aviso(cfActual ? 'Categoría guardada.' : 'Categoría creada. Ahora agrégale servicios (o mueve servicios a ella desde su ficha).', 'ok');
+    await cargarServicios(); verSv('sv-inicio'); $('svCat').value = r.id; pintarFilas();
+  } catch (e) { aviso(e.message, 'err'); }
+  $('cfGuardar').disabled = false;
+};
+$('cfBorrar').onclick = async () => {
+  if (!confirm(`¿Borrar la categoría "${cfActual.nombre}"?`)) return;
+  try { await api('POST', { accion: 'catalogo', op: 'borrar-categoria', id: cfActual.id }); aviso('Categoría borrada.', 'ok'); await cargarServicios(); verSv('sv-inicio'); }
+  catch (e) { aviso(e.message, 'err'); }
+};
+
+// ----- Grupo -----
+function abrirGrupo(id) {
+  gfActual = id ? cat.grupos.find((g) => g.id === id) : null;
+  $('gfTitulo').textContent = gfActual ? 'Editar grupo' : 'Nuevo grupo';
+  $('gfNombre').value = gfActual ? gfActual.nombre : '';
+  $('gfCorto').value = gfActual ? gfActual.corto : '';
+  $('gfBorrar').hidden = !gfActual;
+  const marcados = new Set(gfActual ? gfActual.servicios : []);
+  const partes = [];
+  for (const c of cat.categorias) {
+    const de = deCategoria(c.id);
+    if (!de.length) continue;
+    partes.push(el('p', 'gfCat', c.nombre));
+    for (const s of de) {
+      const l = el('label', 'gfItem'); const i = el('input'); i.type = 'checkbox'; i.value = s.id; i.checked = marcados.has(s.id);
+      l.append(i, el('span', null, s.nombre + (s.activo ? '' : ' (pausado)')));
+      partes.push(l);
+    }
+  }
+  $('gfServ').replaceChildren(...partes);
+  verSv('sv-grp');
+}
+$('grpNuevo').onclick = () => abrirGrupo(null);
+$('gfGuardar').onclick = async () => {
+  const servicios = [...$('gfServ').querySelectorAll('input:checked')].map((i) => i.value);
+  $('gfGuardar').disabled = true;
+  try {
+    await api('POST', { accion: 'catalogo', op: 'guardar-grupo', id: gfActual ? gfActual.id : null, nombre: $('gfNombre').value, corto: $('gfCorto').value || $('gfNombre').value, servicios });
+    aviso('Grupo guardado. Ya puedes enviar su enlace.', 'ok');
+    await cargarServicios(); verSv('sv-inicio');
+  } catch (e) { aviso(e.message, 'err'); }
+  $('gfGuardar').disabled = false;
+};
+$('gfBorrar').onclick = async () => {
+  if (!confirm(`¿Borrar el grupo "${gfActual.nombre}"? Su enlace dejará de funcionar.`)) return;
+  try { await api('POST', { accion: 'catalogo', op: 'borrar-grupo', id: gfActual.id }); aviso('Grupo borrado.', 'ok'); await cargarServicios(); verSv('sv-inicio'); }
+  catch (e) { aviso(e.message, 'err'); }
+};
+
+async function cargarServicios() {
+  const d = await api('GET', 'vista=servicios');
+  cat = { categorias: d.categorias, servicios: d.servicios, grupos: d.grupos };
+  textoEnlace = d.textoEnlaceServicio || '';
+  if (!$('sv-inicio').hidden) pintarInicio();
+}
 
 // ---------- WhatsApp ----------
 const ESTW = { APPROVED: 'Aprobado', PENDING: 'En revisión', IN_APPEAL: 'En revisión', REJECTED: 'Rechazado', PAUSED: 'Pausado', DISABLED: 'Desactivado', falta: 'Sin enviar' };
@@ -1492,7 +1820,7 @@ document.querySelectorAll('#tabs button').forEach((b) => {
     document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
     for (const t of ['citas', 'dias', 'serv', 'cons', 'wa', 'pac']) $('tab-' + t).hidden = t !== b.dataset.tab;
     if (b.dataset.tab === 'pac') { verPac('pacLista'); buscarPacientes().catch((e) => aviso(e.message, 'err')); }
-    if (b.dataset.tab === 'serv') cargarServicios().catch((e) => aviso(e.message, 'err'));
+    if (b.dataset.tab === 'serv') { verSv('sv-inicio'); cargarServicios().catch((e) => aviso(e.message, 'err')); }
     if (b.dataset.tab === 'citas') cargarCitas().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'cons') cargarConsultorio().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'wa') cargarWhatsapp().catch((e) => aviso(e.message, 'err'));
