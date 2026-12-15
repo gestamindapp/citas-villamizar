@@ -30,12 +30,12 @@
       "destination": "/api/servicios?corto=:corto"
     },
     {
-      "source": "/c/:corto",
-      "destination": "/api/servicios?cat=:corto"
+      "source": "/c/:cat",
+      "destination": "/api/servicios?cat=:cat"
     },
     {
-      "source": "/g/:corto",
-      "destination": "/api/servicios?grupo=:corto"
+      "source": "/g/:grupo",
+      "destination": "/api/servicios?grupo=:grupo"
     }
   ]
 }
