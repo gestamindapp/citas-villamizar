@@ -23,10 +23,9 @@ async function logo(db, res) {
   return res.status(200).send(Buffer.from(m[2], 'base64'));
 }
 
-// Página mínima con título, descripción y logo (lo que lee WhatsApp) que lleva a la reserva.
+// Página mínima con título, descripción e imagen (lo que lee WhatsApp) que lleva a la reserva.
 function paginaEnlace(res, c, { titulo, destino, url }) {
   const desc = `Reserva tu cita en línea con el ${c.nombre}. Elige el día y la hora que te acomoden.`;
-  const img = (c.logoVista || c.logo) ? `${BASE}/api/servicios?logo=1&v=${String((c.logoVista || c.logo).length)}` : null;
   res.setHeader('content-type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
   return res.status(200).send(`<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -38,7 +37,12 @@ function paginaEnlace(res, c, { titulo, destino, url }) {
 <meta property="og:title" content="${esc(titulo)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url)}">
-${img ? `<meta property="og:image" content="${esc(img)}">\n<meta property="og:image:width" content="300">\n<meta property="og:image:height" content="300">` : ''}
+<meta property="og:image" content="${BASE}/img/compartir.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/favicon.png" type="image/png">
 <meta http-equiv="refresh" content="0;url=${esc(destino)}">
 <script>location.replace(${JSON.stringify(destino)})</script>
 </head><body style="font:16px Arial,sans-serif;padding:24px"><a href="${esc(destino)}">Abrir la reserva</a></body></html>`);
