@@ -843,42 +843,6 @@ body.arrastrandoAlgo{user-select:none;-webkit-user-select:none}
     </div>
   </div>
 </main>
-<script type="module">
-// Inicio de sesión con Google (Firebase Authentication). El navegador no guarda la sesión de Firebase:
-// el servidor crea la suya (cookie) y la cierra tras 3 horas sin uso.
-const r = await fetch('/api/panel?vista=acceso').then((x) => x.json()).catch(() => ({}));
-const botonG = document.getElementById('btnGoogle');
-if (!r.google || !r.firebase) {
-  botonG.hidden = true;
-  document.getElementById('loginTexto').textContent = 'El inicio con Google todavía no está configurado. Entra con la clave de emergencia.';
-  document.getElementById('loginForm').hidden = false;
-  document.getElementById('verClave').hidden = true;
-} else {
-  const V = '13.5.1';
-  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-  const { getAuth, GoogleAuthProvider, signInWithPopup, signOut, setPersistence, inMemoryPersistence } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`);
-  const auth = getAuth(initializeApp(r.firebase));
-  auth.languageCode = 'es';
-  await setPersistence(auth, inMemoryPersistence);
-  window.accesoGoogle = {
-    async token({ elegir } = {}) {
-      const p = new GoogleAuthProvider();
-      if (elegir) p.setCustomParameters({ prompt: 'select_account' });
-      try {
-        const res = await signInWithPopup(auth, p);
-        return await res.user.getIdToken(true);
-      } catch (e) {
-        if (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request') throw new Error('Se cerró la ventana de Google antes de terminar.');
-        if (e.code === 'auth/popup-blocked') throw new Error('El navegador bloqueó la ventana de Google. Permite ventanas emergentes para esta página.');
-        if (e.code === 'auth/unauthorized-domain') throw new Error('Falta autorizar este dominio en Firebase › Authentication › Dominios autorizados.');
-        throw new Error('No se pudo entrar con Google: ' + (e.code || e.message));
-      }
-    },
-    salir: () => signOut(auth),
-  };
-}
-if (r.clave === false) document.getElementById('verClave').hidden = true;
-</script>
 <script src="/js/formato.js"></script>
 <script src="/js/horario-recordatorios.js"></script>
 <script>
@@ -917,9 +881,15 @@ async function apiDelicada(datos) {
     if (!c) throw new Error('No se confirmó.');
     return api('POST', { ...datos, reconfirmarClave: c });
   }
-  aviso('Confirma con tu cuenta de Google en la ventana que se abre…', 'ok');
-  const token = await window.accesoGoogle.token({ elegir: false });
-  return api('POST', { ...datos, reconfirmar: token });
+  try { return await api('POST', datos); }
+  catch (e) {
+    if (!e.datos || !e.datos.reconfirmar) throw e;
+    // Falta confirmar con Google: se guarda dónde estaba para seguir al volver.
+    guardarAqui('delicada', JSON.stringify({ op: datos.op, id: datos.id || '', motivo: datos.motivo || '', confirmacion: datos.op === 'borrar' ? datos.confirmacion || '' : '' }));
+    aviso('Confirma con tu cuenta de Google…', 'ok');
+    await irAGoogle('confirmar');
+    return new Promise(() => {}); // la página ya se está yendo a Google
+  }
 }
 
 async function cargar(m) {
@@ -2556,18 +2526,68 @@ document.querySelectorAll('#tabs button').forEach((b) => {
     if (b.dataset.tab === 'cons') cargarConsultorio().catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'wa') cargarWhatsapp().then(cargarBandeja).catch((e) => aviso(e.message, 'err'));
     if (b.dataset.tab === 'msj') { chatAbierto = null; verArch = false; $('msjDeshacer').hidden = true; verMsj('lista'); cargarMensajes().catch((e) => aviso(e.message, 'err')); }
-    sessionStorage.setItem('tabPanel', b.dataset.tab);
+    guardarAqui('tabPanel', b.dataset.tab);
   };
 });
 setInterval(() => { if (!$('app').hidden && !$('tab-citas').hidden && !document.hidden) cargarCitas().catch(() => {}); }, 60000);
 
 // ---------- Entrar, salir y permisos (Módulo 7) ----------
+// Entrar con Google: va a Google en esta misma pestaña y vuelve a /panel?state=…&code=… (lo termina el servidor).
+const guardarAqui = (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* sin almacenamiento: se sigue igual */ } };
+let enCamino = false;
+async function irAGoogle(para) {
+  const pedida = new URLSearchParams(location.search).get('tab');
+  if (pedida) guardarAqui('tabPanel', pedida);
+  const { url } = await api('POST', { accion: 'google-iniciar', para });
+  enCamino = true;
+  location.assign(url);
+}
+// Si vuelve con "Atrás" sin elegir cuenta, el panel se carga de nuevo.
+addEventListener('pageshow', (ev) => { if (ev.persisted && enCamino) location.reload(); });
+function errorIngreso(texto) { $('loginAviso').textContent = texto; $('loginAviso').hidden = false; }
+async function arrancar() {
+  fetch('/api/panel?vista=acceso').then((x) => x.json()).then((r) => {
+    if (r.ok && !r.google) {
+      $('btnGoogle').hidden = true; $('verClave').hidden = true; $('loginForm').hidden = false;
+      $('loginTexto').textContent = 'El inicio con Google todavía no está configurado. Entra con la clave de emergencia.';
+    } else if (r.clave === false) $('verClave').hidden = true;
+  }).catch(() => {});
+  const q = new URLSearchParams(location.search);
+  if (q.get('entrar') === 'google') { history.replaceState(null, '', location.pathname); mostrarIngreso(); return $('btnGoogle').onclick(); }
+  if (!q.get('state') || !(q.get('code') || q.get('error'))) return entrar();
+  // Vuelta de Google.
+  history.replaceState(null, '', location.pathname);
+  $('login').hidden = false; $('btnGoogle').disabled = true;
+  $('loginTexto').textContent = 'Entrando… un momento.';
+  let d, error;
+  try { d = await api('POST', { accion: 'google-terminar', vuelta: q.toString() }); } catch (e) { error = e; }
+  $('btnGoogle').disabled = false;
+  $('loginTexto').textContent = 'Entra con tu cuenta de Google para continuar.';
+  if (d && d.para === 'entrar') return entrar(d.yo);
+  // Confirmación de una acción delicada, o algo falló: se sigue con la sesión que hubiera.
+  await entrar();
+  if (error) { if (yo) aviso(error.message, 'err'); else errorIngreso(error.message); return; }
+  if (yo) await retomarDelicada();
+}
+async function retomarDelicada() {
+  let x = {};
+  try { x = JSON.parse(sessionStorage.getItem('delicada')) || {}; sessionStorage.removeItem('delicada'); } catch (e) { x = {}; }
+  const tab = document.querySelector('#tabs [data-tab="pac"]');
+  if (tab.hidden) return;
+  tab.click();
+  if (x.op !== 'borrar' || !x.id) { aviso('Identidad confirmada. Repite la acción: tienes 5 minutos.', 'ok'); return; }
+  try {
+    await abrirFicha(x.id);
+    $('pacBorrarAbrir').onclick();
+    $('pacMotivo').value = x.motivo; $('pacConfirma').value = x.confirmacion;
+    aviso('Identidad confirmada. Toca otra vez el botón rojo para terminar.', 'ok');
+  } catch (e) { aviso(e.message, 'err'); }
+}
 const TAB_SECCION = { citas: 'citas', msj: 'msj', dias: 'dias', serv: 'serv', cons: 'cons', wa: 'wa', pac: 'pac', usr: 'usuarios' };
 function mostrarIngreso(texto) {
   yo = null;
   $('app').hidden = true; $('login').hidden = false;
   $('loginAviso').hidden = !texto; $('loginAviso').textContent = texto || '';
-  if (window.accesoGoogle) window.accesoGoogle.salir().catch(() => {});
 }
 async function entrar(perfil) {
   try {
@@ -2603,12 +2623,9 @@ $('loginForm').onsubmit = async (ev) => {
 $('btnGoogle').onclick = async () => {
   const b = $('btnGoogle'); b.disabled = true;
   try {
-    if (!window.accesoGoogle) throw new Error('El inicio con Google todavía no está configurado. Usa la clave de emergencia.');
-    const token = await window.accesoGoogle.token({ elegir: true });
-    const d = await api('POST', { accion: 'entrar', idToken: token });
-    entrar(d.yo);
-  } catch (e) { $('loginAviso').textContent = e.message; $('loginAviso').hidden = false; if (window.accesoGoogle) window.accesoGoogle.salir().catch(() => {}); }
-  b.disabled = false;
+    $('loginAviso').hidden = true;
+    await irAGoogle('entrar');
+  } catch (e) { errorIngreso(e.message); b.disabled = false; }
 };
 // Uso: cualquier toque, tecla o desplazamiento. Sin uso por 3 horas, se cierra (el servidor también lo revisa).
 for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { ultimaInteraccion = Date.now(); }, { passive: true, capture: true });
@@ -2698,7 +2715,7 @@ $('usrGuardar').onclick = async () => {
   b.disabled = false;
 };
 
-entrar();
+arrancar();
 </script>
 </body>
 </html>

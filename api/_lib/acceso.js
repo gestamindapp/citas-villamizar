@@ -9,16 +9,18 @@
 //
 // Datos:
 //   usuarios/{correo}  → { nombre, correo, rol: 'admin'|'asistente', acceso: 'completo'|'secciones', secciones[], creadoEn, creadoPor, ultimoIngreso }
-//   sesiones/{sha256}  → { correo, nombre, via: 'google'|'clave', creadaEn, ultimoUso } (el navegador guarda solo el token, en una cookie HttpOnly)
+//   sesiones/{sha256}  → { correo, nombre, via: 'google'|'clave', creadaEn, ultimoUso, reconfirmadoEn? } (el navegador guarda solo el token, en una cookie HttpOnly)
 //   acceso/clave       → { fallos, desde, bloqueadaHasta } (intentos con la clave de emergencia)
 const crypto = require('crypto');
-const { admin, leerCredenciales } = require('./firebase');
+const { admin } = require('./firebase');
 
 const MIN = 60000;
 const H = 60 * MIN;
 const INACTIVIDAD = 3 * H; // se cierra sola tras 3 horas sin uso
 const RECONFIRMAR = 5 * MIN; // acciones delicadas: el inicio con Google debe ser de hace menos de 5 min
 const COOKIE = 'panel_ses';
+const COOKIE_IDA = 'panel_ida'; // dura mientras la persona elige su cuenta en Google
+const IDA = 10 * MIN;
 const MAX_USUARIOS = 30;
 const ts = (ms) => admin.firestore.Timestamp.fromMillis(ms);
 const ms = (t) => (t && t.toMillis ? t.toMillis() : Number(t) || 0);
@@ -42,7 +44,21 @@ const correoValido = (c) => /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(c) &&
 const correoPrincipal = () => normCorreo(process.env.ADMIN_PRINCIPAL);
 
 // Se puede cambiar en las pruebas.
-const ext = { verificar: (token) => admin.auth().verifyIdToken(token) };
+const ext = {
+  verificar: (token) => admin.auth().verifyIdToken(token),
+  // Servicio de Firebase Authentication (el mismo que usa su ventana de Google).
+  async identidad(metodo, datos) {
+    const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${metodo}`, {
+      method: 'POST', signal: AbortSignal.timeout(8000),
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': process.env.FIREBASE_API_KEY || '', referer: `${base()}/panel` },
+      body: JSON.stringify(datos),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((d.error && d.error.message) || `HTTP ${r.status}`);
+    return d;
+  },
+};
+const base = () => (process.env.APP_URL || 'https://citas.danielvillamizar.com').replace(/\/$/, '');
 
 function igualSeguro(a, b) {
   const x = crypto.createHash('sha256').update(String(a)).digest();
@@ -52,27 +68,23 @@ function igualSeguro(a, b) {
 
 // ---------------------------------------------------------------- Configuración para el navegador
 function configPublica() {
-  let projectId = process.env.FIREBASE_PROJECT_ID || '';
-  if (!projectId) { try { projectId = leerCredenciales().project_id || ''; } catch (e) { projectId = ''; } }
-  const apiKey = process.env.FIREBASE_API_KEY || '';
-  return {
-    google: !!(apiKey && projectId && correoPrincipal()),
-    clave: !!process.env.ADMIN_CLAVE,
-    firebase: apiKey && projectId ? { apiKey, projectId, authDomain: process.env.FIREBASE_AUTH_DOMAIN || `${projectId}.firebaseapp.com` } : null,
-  };
+  return { google: !!(process.env.FIREBASE_API_KEY && correoPrincipal()), clave: !!process.env.ADMIN_CLAVE };
 }
 
 // ---------------------------------------------------------------- Cookies
-function leerCookie(req) {
+function leerCookie(req, nombre = COOKIE) {
   const raw = String((req.headers && req.headers.cookie) || '');
   for (const parte of raw.split(';')) {
     const i = parte.indexOf('=');
-    if (i > 0 && parte.slice(0, i).trim() === COOKIE) return decodeURIComponent(parte.slice(i + 1).trim());
+    if (i > 0 && parte.slice(0, i).trim() === nombre) {
+      try { return decodeURIComponent(parte.slice(i + 1).trim()); } catch (e) { return ''; }
+    }
   }
   return '';
 }
 const cookieSesion = (token) => `${COOKIE}=${encodeURIComponent(token)}; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=${14 * 24 * 3600}`;
 const cookieBorrar = () => `${COOKIE}=; Path=/api; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
+const cookieIda = (v) => `${COOKIE_IDA}=${encodeURIComponent(v)}; Path=/api; HttpOnly; Secure; SameSite=Lax; Max-Age=${v ? IDA / 1000 : 0}`;
 
 // ---------------------------------------------------------------- Quién es y qué puede
 // Permisos efectivos de una persona. null = no tiene acceso.
@@ -106,6 +118,49 @@ async function crearSesion(db, { correo, nombre, via }) {
   db.collection('sesiones').where('ultimoUso', '<', ts(ahora - INACTIVIDAD)).limit(50).get()
     .then((s) => Promise.all(s.docs.map((d) => d.ref.delete()))).catch(() => {});
   return token;
+}
+
+// ---------------------------------------------------------------- Ida y vuelta a Google (todo en la misma pestaña)
+// 1. iniciarGoogle: Firebase arma la dirección de Google; lo necesario para la vuelta queda en una cookie de 10 min.
+// 2. Google devuelve a la persona a /panel?state=…&code=…
+// 3. terminarGoogle: el servidor cambia ese código por la identidad. Nada depende de ventanas ni del almacenamiento del navegador.
+// para: 'entrar' | 'confirmar' (acciones delicadas; exige la sesión abierta y el mismo correo).
+const hostDe = (req) => String((req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').split(',')[0].trim().toLowerCase();
+
+async function iniciarGoogle(req, para, correo) {
+  if (!process.env.FIREBASE_API_KEY || !correoPrincipal()) return { error: 'El inicio con Google todavía no está configurado. Usa la clave de emergencia.' };
+  // Google solo devuelve a la dirección autorizada: desde otra (vercel.app) se pasa primero al panel oficial.
+  if (hostDe(req) !== new URL(base()).host) return { url: `${base()}/panel${para === 'entrar' ? '?entrar=google' : ''}` };
+  try {
+    const d = await ext.identidad('createAuthUri', { providerId: 'google.com', continueUri: `${base()}/panel` });
+    const u = new URL(d.authUri);
+    const estado = u.searchParams.get('state');
+    if (u.protocol !== 'https:' || u.host !== 'accounts.google.com' || !estado || !d.sessionId) throw new Error('respuesta incompleta');
+    u.searchParams.set('hl', 'es');
+    if (para === 'entrar') u.searchParams.set('prompt', 'select_account');
+    else u.searchParams.set('login_hint', correo);
+    return { url: u.href, ida: JSON.stringify({ s: d.sessionId, e: hash(estado), p: para }) };
+  } catch (e) {
+    console.error('Inicio con Google:', e.message);
+    return { error: 'Google no respondió. Intenta de nuevo o usa la clave de emergencia.' };
+  }
+}
+
+async function terminarGoogle(req, vuelta) {
+  const q = new URLSearchParams(typeof vuelta === 'string' && vuelta.length < 6000 ? vuelta : '');
+  let ida = null;
+  try { ida = JSON.parse(leerCookie(req, COOKIE_IDA)); } catch (e) { /* sin cookie o dañada */ }
+  if (!ida || !ida.s || !q.get('state') || hash(q.get('state')) !== ida.e) return { error: 'El inicio con Google venció o se abrió en otro navegador. Toca "Entrar con Google" otra vez.' };
+  const para = ida.p === 'confirmar' ? 'confirmar' : 'entrar';
+  if (q.get('error') || !q.get('code')) return { para, error: q.get('error') === 'access_denied' ? 'Cancelaste el inicio con Google.' : 'Google no completó el inicio de sesión. Intenta de nuevo.' };
+  try {
+    const d = await ext.identidad('signInWithIdp', { requestUri: `${base()}/panel?${q}`, sessionId: ida.s, returnSecureToken: true });
+    if (!d.idToken) throw new Error('sin idToken');
+    return { para, idToken: d.idToken };
+  } catch (e) {
+    console.error('Vuelta de Google:', e.message);
+    return { para, error: 'Google no confirmó el inicio de sesión. Intenta de nuevo.' };
+  }
 }
 
 // ---------------------------------------------------------------- Entrar
@@ -170,7 +225,7 @@ async function leerSesion(db, req, { auto = false } = {}) {
     : permisos(ses.correo, await leerUsuario(db, ses.correo));
   if (!p) { await ref.delete().catch(() => {}); return { error: 'Ya no tienes acceso al panel.' }; }
   if (!auto && ms(ses.ultimoUso) < ahora - MIN) await ref.update({ ultimoUso: ts(ahora) }).catch(() => {});
-  return { actor: { correo: ses.correo, nombre: ses.nombre, via: ses.via, ...p }, ref };
+  return { actor: { correo: ses.correo, nombre: ses.nombre, via: ses.via, reconfirmadoEn: ms(ses.reconfirmadoEn), ...p }, ref };
 }
 
 async function salir(db, req) {
@@ -210,12 +265,18 @@ async function reconfirmado(actor, body) {
     const esperada = process.env.ADMIN_CLAVE || '';
     return !!(esperada && body.reconfirmarClave && igualSeguro(esperada, body.reconfirmarClave));
   }
-  if (!body.reconfirmar || typeof body.reconfirmar !== 'string') return false;
-  try {
-    const t = await ext.verificar(body.reconfirmar);
-    return normCorreo(t.email) === actor.correo && Number(t.auth_time) * 1000 > Date.now() - RECONFIRMAR;
-  } catch (e) { return false; }
+  return actor.reconfirmadoEn > Date.now() - RECONFIRMAR;
 }
+
+// Vuelta de Google para una acción delicada: debe ser la misma persona de la sesión. Vale 5 min y para una sola acción.
+async function reconfirmar(sesion, idToken) {
+  let t;
+  try { t = await ext.verificar(idToken); } catch (e) { return { error: 'Google no confirmó tu identidad. Intenta de nuevo.' }; }
+  if (sesion.actor.via !== 'google' || t.email_verified === false || normCorreo(t.email) !== sesion.actor.correo) return { error: `Elige la misma cuenta con la que entraste (${sesion.actor.correo}).` };
+  await sesion.ref.update({ reconfirmadoEn: ts(Date.now()) });
+  return { ok: true };
+}
+const gastarConfirmacion = (sesion) => sesion.ref.update({ reconfirmadoEn: null }).catch(() => {});
 
 // ---------------------------------------------------------------- Registro
 function anotar(db, datos) {
@@ -304,7 +365,8 @@ async function quitar(db, actor, correoDado) {
 }
 
 module.exports = {
-  SECCIONES, IDS, INACTIVIDAD, COOKIE, ext, correoPrincipal, configPublica, cookieSesion, cookieBorrar, leerCookie,
+  SECCIONES, IDS, INACTIVIDAD, COOKIE, ext, correoPrincipal, configPublica, cookieSesion, cookieBorrar, cookieIda, leerCookie,
+  iniciarGoogle, terminarGoogle, reconfirmar, gastarConfirmacion,
   entrarGoogle, entrarClave, leerSesion, salir, puede, quien, seccionDe, nombreSeccion, reconfirmado, perfil, permisos,
   listar, guardar, quitar,
 };

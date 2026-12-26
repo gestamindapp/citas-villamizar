@@ -19,7 +19,8 @@
 - Sesión: cookie `panel_ses` (HttpOnly, Secure, SameSite=Strict, Path=/api). En la base solo va su hash: `sesiones/{sha256}` → { correo, nombre, via, creadaEn, ultimoUso }.
 - `usuarios/{correo}` → { nombre, correo, rol: admin|asistente, acceso: completo|secciones, secciones[], ultimoIngreso, creadoPor… }.
 - `acceso/clave` → intentos fallidos de la clave.
-- El navegador usa Firebase JS 13.5.1 (gstatic) solo para la ventana de Google, sin guardar sesión. El servidor verifica el token con `verifyIdToken` (no necesita roles nuevos en la cuenta de servicio).
+- **Entrar con Google en la misma pestaña (26-dic):** antes una ventana en `firebaseapp.com` perdía su dato temporal en el iPhone ("missing initial state"). Ahora: `google-iniciar` (Firebase `createAuthUri`; cookie `panel_ida`, 10 min) → Google → `/panel?state=…&code=…` → `google-terminar` (`signInWithIdp` en el servidor). Ya no se carga Firebase JS en el navegador. Requiere `https://citas.danielvillamizar.com/panel` en Google Cloud › Clientes › Web client › URI de redireccionamiento autorizados. Desde `vercel.app` pasa primero al dominio oficial.
+- La confirmación de acciones delicadas queda en la sesión (`reconfirmadoEn`): 5 min y una sola acción.
 - Siguen siendo 11 funciones en `/api`. `x-clave` ya no se usa.
 - **No cambiar `ADMIN_CLAVE`** sin pensarlo: también firma los enlaces y botones de WhatsApp ya enviados.
 - Pruebas: 53 escenarios con Firestore en memoria y un navegador sin pantalla a 420 px.

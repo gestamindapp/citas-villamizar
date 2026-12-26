@@ -22,7 +22,8 @@
 // GET  ?vista=registro · ?vista=exportar · ?vista=desde-cero → registro de cambios, copia para Excel, resumen antes de borrar todo
 // POST {accion:'paciente', op:'editar'|'desbloquear'|'borrar'|'desde-cero', …}
 // Acceso (Módulo 7, ver _lib/acceso.js):
-// GET  ?vista=acceso (sin sesión) → cómo se puede entrar · POST {accion:'entrar', idToken | clave} · {accion:'salir'}
+// GET  ?vista=acceso (sin sesión) → cómo se puede entrar · POST {accion:'entrar', clave} · {accion:'salir'}
+// POST {accion:'google-iniciar', para:'entrar'|'confirmar'} → dirección de Google · {accion:'google-terminar', vuelta} → al volver a /panel?state=…&code=…
 // GET  ?vista=yo → quién soy y qué puedo · ?vista=usuarios · POST {accion:'usuarios', op:'guardar'|'quitar', …}
 // Cada pedido necesita la sesión (cookie) y el permiso de su sección. Las acciones delicadas piden volver a confirmar.
 const crypto = require('crypto');
@@ -139,10 +140,39 @@ module.exports = async (req, res) => {
     // ---- Entrar y salir (sin sesión)
     if (req.method === 'GET' && req.query.vista === 'acceso') return res.status(200).json({ ok: true, ...acceso.configPublica() });
     if (req.method === 'POST' && body.accion === 'entrar') {
-      const r = body.idToken ? await acceso.entrarGoogle(db, body.idToken) : await acceso.entrarClave(db, String(body.clave || ''));
+      if (body.idToken) return res.status(400).json({ ok: false, error: 'El panel se actualizó. Recarga la página y entra otra vez.' });
+      const r = await acceso.entrarClave(db, String(body.clave || ''));
       if (r.error) return res.status(r.sinAcceso ? 403 : 401).json({ ok: false, error: r.error, sinAcceso: !!r.sinAcceso });
       res.setHeader('Set-Cookie', acceso.cookieSesion(r.token));
       return res.status(200).json({ ok: true, yo: r.perfil });
+    }
+    if (req.method === 'POST' && body.accion === 'google-iniciar') {
+      let correo = null;
+      if (body.para === 'confirmar') {
+        const s = await acceso.leerSesion(db, req);
+        if (s.error) return res.status(401).json({ ok: false, error: s.error, expirada: !!s.expirada });
+        correo = s.actor.correo;
+      }
+      const r = await acceso.iniciarGoogle(req, correo ? 'confirmar' : 'entrar', correo);
+      if (r.error) return res.status(502).json({ ok: false, error: r.error });
+      if (r.ida) res.setHeader('Set-Cookie', acceso.cookieIda(r.ida));
+      return res.status(200).json({ ok: true, url: r.url });
+    }
+    if (req.method === 'POST' && body.accion === 'google-terminar') {
+      const v = await acceso.terminarGoogle(req, body.vuelta);
+      const fin = acceso.cookieIda('');
+      res.setHeader('Set-Cookie', fin);
+      if (v.error) return res.status(400).json({ ok: false, error: v.error, para: v.para });
+      if (v.para === 'confirmar') {
+        const s = await acceso.leerSesion(db, req);
+        const r = s.error ? s : await acceso.reconfirmar(s, v.idToken);
+        if (r.error) return res.status(400).json({ ok: false, error: r.error, para: v.para });
+        return res.status(200).json({ ok: true, para: v.para });
+      }
+      const r = await acceso.entrarGoogle(db, v.idToken);
+      if (r.error) return res.status(r.sinAcceso ? 403 : 400).json({ ok: false, error: r.error, sinAcceso: !!r.sinAcceso });
+      res.setHeader('Set-Cookie', [fin, acceso.cookieSesion(r.token)]);
+      return res.status(200).json({ ok: true, para: v.para, yo: r.perfil });
     }
     if (req.method === 'POST' && body.accion === 'salir') {
       await acceso.salir(db, req);
@@ -493,6 +523,7 @@ module.exports = async (req, res) => {
       else if (body.op === 'borrar') r = await pacientes.borrar(db, body.id, body, por);
       else return res.status(400).json({ ok: false, error: 'Acción no reconocida.' });
       if (r.error) return res.status(r.bloqueo ? 409 : 400).json({ ok: false, error: r.error });
+      if (seccion === 'delicadas') await acceso.gastarConfirmacion(sesion);
       return res.status(200).json({ ok: true, ...r });
     }
 
