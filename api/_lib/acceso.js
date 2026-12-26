@@ -132,10 +132,10 @@ async function iniciarGoogle(req, para, correo) {
   // Google solo devuelve a la dirección autorizada: desde otra (vercel.app) se pasa primero al panel oficial.
   if (hostDe(req) !== new URL(base()).host) return { url: `${base()}/panel${para === 'entrar' ? '?entrar=google' : ''}` };
   try {
-    const d = await ext.identidad('createAuthUri', { providerId: 'google.com', continueUri: `${base()}/panel` });
+    const d = await ext.identidad('createAuthUri', { providerId: 'google.com', continueUri: `${base()}/panel`, authFlowType: 'CODE_FLOW' });
     const u = new URL(d.authUri);
     const estado = u.searchParams.get('state');
-    if (u.protocol !== 'https:' || u.host !== 'accounts.google.com' || !estado || !d.sessionId) throw new Error('respuesta incompleta');
+    if (u.protocol !== 'https:' || u.host !== 'accounts.google.com' || !estado || !d.sessionId || u.searchParams.get('response_type') !== 'code') throw new Error('respuesta incompleta');
     u.searchParams.set('hl', 'es');
     if (para === 'entrar') u.searchParams.set('prompt', 'select_account');
     else u.searchParams.set('login_hint', correo);
@@ -159,7 +159,9 @@ async function terminarGoogle(req, vuelta) {
     return { para, idToken: d.idToken };
   } catch (e) {
     console.error('Vuelta de Google:', e.message);
-    return { para, error: 'Google no confirmó el inicio de sesión. Intenta de nuevo.' };
+    // Solo el tipo de error (sin datos), para poder ubicar la causa desde una captura.
+    const tipo = [...new Set(e.message.match(/\b(?:[A-Z]+(?:_[A-Z]+)+|(?:invalid|unauthorized|redirect)_[a-z_]+)\b/g) || [])].slice(0, 2).join(' · ');
+    return { para, error: `Google no confirmó el inicio de sesión. Intenta de nuevo.${tipo ? ` (${tipo})` : ''}` };
   }
 }
 
