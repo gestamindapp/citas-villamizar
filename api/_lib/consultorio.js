@@ -11,6 +11,7 @@ const PREDETERMINADO = {
   textoGeneral: 'Llega 15 minutos antes y trae tu DNI.',
   plazoConfirmarHoras: 2,     // horas (de reloj, desde la reserva) para subir el abono
   maxPendientesPorDoc: 2,     // citas pendientes a la vez por paciente
+  reservaDias: 90,            // hasta cuántos días adelante se puede reservar
   // Pagos (Yape / Plin)
   qrPago: null,               // imagen del QR (data:image/…), se cambia desde el panel; sin ella se usa /img/pago/qr.jpg
   pagoNombre: 'Daniel Villamizar Hernandez', // nombre que aparece al pagar
@@ -37,6 +38,7 @@ const PREDETERMINADO = {
   reprogramarHastaHoras: 12,  // la paciente puede cambiar su cita (una vez) hasta estas horas antes
   whatsappActivo: false,      // avisos por WhatsApp (se activa en el panel cuando Meta aprueba los mensajes)
 };
+const DIAS_RESERVA = [30, 60, 90, 120, 180];
 const HORAS_RECORDATORIO = [1, 2, 3, 4, 6, 8, 12, 18, 24, 36, 48, 72];
 
 const QR_PREDETERMINADO = '/img/pago/qr.jpg';
@@ -109,6 +111,11 @@ function validarConsultorio(b) {
     const h = Number(b.reprogramarHastaHoras);
     if (![6, 12, 24, 48].includes(h)) return { error: 'Elige hasta cuántas horas antes se puede reprogramar.' };
     datos.reprogramarHastaHoras = h;
+  }
+  if (b.reservaDias !== undefined) {
+    const n = Number(b.reservaDias);
+    if (!DIAS_RESERVA.includes(n)) return { error: 'Elige hasta cuántos días adelante se puede reservar.' };
+    datos.reservaDias = n;
   }
   if (b.liberarHoras !== undefined) {
     const h = Number(b.liberarHoras);

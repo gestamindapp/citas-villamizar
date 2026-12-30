@@ -4,6 +4,7 @@
 const { getDb } = require('./_lib/firebase');
 const agenda = require('./_lib/agenda');
 const { cargarOcupados } = require('./_lib/ocupacion');
+const { leerConsultorio } = require('./_lib/consultorio');
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -14,12 +15,14 @@ module.exports = async (req, res) => {
 
   try {
     const db = getDb();
-    const [centroSnap, servSnap] = await Promise.all([
+    const [centroSnap, servSnap, consultorio] = await Promise.all([
       db.doc('config/centro').get(),
       db.doc(`servicios/${servicioId}`).get(),
+      leerConsultorio(db),
     ]);
     if (!servSnap.exists || !servSnap.data().activo) return res.status(404).json({ ok: false, error: 'Servicio no encontrado.' });
-    const centro = centroSnap.data();
+    // La ventana de reserva se edita en Panel › Consultorio (reservaDias).
+    const centro = { ...centroSnap.data(), ventanaReservaDias: consultorio.reservaDias };
     const servicio = servSnap.data();
 
     // Por ahora un solo profesional por servicio (el primero de la lista).
@@ -32,7 +35,7 @@ module.exports = async (req, res) => {
     const ahora = Date.now();
     const hoy = agenda.fechaLima(ahora);
     const desde = agenda.instante(hoy, 0);
-    const hasta = agenda.instante(agenda.sumarDias(hoy, (centro.ventanaReservaDias || 30) + 1), 0);
+    const hasta = agenda.instante(agenda.sumarDias(hoy, centro.ventanaReservaDias + 1), 0);
     // Bloqueos y citas que ocupan (confirmadas y pendientes cuyo plazo no venció).
     const ocupados = await cargarOcupados(db, profesionalId, desde, hasta, ahora);
 

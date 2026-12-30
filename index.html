@@ -49,18 +49,23 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
 .link{border:0;background:none;padding:0;font:700 14px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer;text-align:left}
 .fijo{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(246,248,249,.96);border-top:1px solid var(--line)}
 .fijo .btn{max-width:428px;margin:0 auto}
-.dias{display:flex;gap:7px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
-.dia{flex:0 0 56px;scroll-snap-align:start;text-align:center;padding:7px 0;border:1.5px solid var(--line);border-radius:12px;background:#fff;font:600 12px Mulish,sans-serif;color:var(--soft);cursor:pointer}
-.dia b{display:block;font:600 18px Poppins,sans-serif;color:var(--ink)}
-.dia.cerrado{background:var(--gris);border-color:transparent;color:var(--gris-txt)}
-.dia.cerrado b{color:var(--gris-txt)}
-.dia.sel{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}
-.dia.sel b{color:#fff}
-.mes{font:600 13px Poppins,sans-serif;color:var(--soft);margin:0 0 6px}
+.mesbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.mesbar b{font:600 18px Poppins,sans-serif}
+.flecha{width:46px;height:46px;padding:0;border:1.5px solid var(--blue);border-radius:12px;background:#fff;color:var(--blue-deep);font:700 24px/1 Mulish,sans-serif;cursor:pointer}
+.flecha:disabled{border-color:var(--line);color:#B9B9B7;cursor:default}
+.g7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.semana{font:700 14px Mulish,sans-serif;color:var(--soft);margin-bottom:4px}
+.dia{display:flex;align-items:center;justify-content:center;width:100%;max-width:44px;aspect-ratio:1;margin:0 auto;padding:0;border:0;border-radius:50%;background:none;font:600 16px Mulish,sans-serif;color:#A3A3A1}
+button.dia{background:#DCEBF0;color:#255A6D;font-weight:700;cursor:pointer}
+button.dia:hover{background:#C9E0E8}
+button.dia.sel{background:var(--blue-deep);color:#fff}
+.leyenda{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:14px;color:var(--soft)}
+.leyenda i{width:16px;height:16px;border-radius:50%;background:#DCEBF0;border:1px solid var(--blue)}
+.diatit{font:600 17px/1.3 Poppins,sans-serif;margin:0}
+@media(min-width:820px){main.ancho{max-width:860px}.fechahora{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:14px}.fechahora>.card{margin-bottom:0}}
 .bloque{font-size:14px;color:var(--soft);margin:12px 0 6px}
-.horas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.horas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .hora{padding:11px 0;text-align:center;border:1.5px solid var(--blue);border-radius:10px;background:#fff;font:700 15px Mulish,sans-serif;color:var(--blue-deep);cursor:pointer}
-.hora:disabled{background:var(--gris);border-color:transparent;color:var(--gris-txt);text-decoration:line-through;cursor:default}
 .hora.sel{background:var(--blue-deep);color:#fff;border-color:var(--blue-deep)}
 .nota{border-radius:12px;padding:10px 14px;font-size:14px;margin-top:12px}
 .nota strong{display:block}
@@ -219,17 +224,17 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
 
     <div id="calendario" hidden>
       <div class="nota warn" id="avisoPrep" style="margin:0 0 14px" hidden></div>
-      <section class="card">
-        <p class="paso">Elige el día</p>
-        <p class="mes" id="mes"></p>
-        <div class="dias" id="dias"></div>
-        <p class="ayuda">Los días en gris no tienen horas libres. Desliza para ver más días →</p>
-        <div id="egDia"></div>
-      </section>
-      <section class="card">
-        <p class="paso">Elige la hora</p>
-        <div id="horas"></div>
-      </section>
+      <div class="fechahora">
+        <section class="card">
+          <p class="paso">1. Elige el día</p>
+          <div id="dias"></div>
+          <div id="egDia"></div>
+        </section>
+        <section class="card" id="horasCard">
+          <p class="paso">2. Elige la hora</p>
+          <div id="horas" aria-live="polite"></div>
+        </section>
+      </div>
       <section class="card" id="indCard" hidden>
         <p class="paso">Indicaciones</p>
         <ul class="ind" id="ind"></ul>
@@ -413,17 +418,17 @@ label.lbl,p.lbl{display:block;font:700 14px Mulish,sans-serif;color:var(--ink);m
       <p class="paso">Tu cita actual</p>
       <div class="caja" id="rActual"></div>
     </section>
-    <section class="card">
-      <p class="paso">Elige el nuevo día</p>
-      <p class="mes" id="rMes"></p>
-      <div class="dias" id="rDias"></div>
-      <p class="ayuda">Los días en gris no tienen horas libres. Desliza para ver más días →</p>
-      <div id="rEg"></div>
-    </section>
-    <section class="card">
-      <p class="paso">Elige la hora</p>
-      <div id="rHoras"></div>
-    </section>
+    <div class="fechahora">
+      <section class="card">
+        <p class="paso">1. Elige el nuevo día</p>
+        <div id="rDias"></div>
+        <div id="rEg"></div>
+      </section>
+      <section class="card" id="rHorasCard">
+        <p class="paso">2. Elige la hora</p>
+        <div id="rHoras" aria-live="polite"></div>
+      </section>
+    </div>
     <div class="nota warn" id="rNota" style="margin:0 0 14px"></div>
     <button type="button" class="btn" id="rBtn" disabled>Elige el día y la hora</button>
     <p style="text-align:center;margin-top:14px"><button type="button" class="link" id="rVolver">No cambiar, volver a mi cita</button></p>
@@ -493,6 +498,7 @@ function mostrar(v, sinHistorial) {
   if (v === 'agenda' && verCalendario) p = 2;
   document.querySelectorAll('#pasos [data-p]').forEach((d) => d.classList.toggle('on', Number(d.dataset.p) <= p));
   $('pasos').hidden = !p;
+  document.querySelector('main').classList.toggle('ancho', (v === 'agenda' && verCalendario) || v === 'reprog');
   $('error').hidden = true;
   pintarFijo();
   if (!sinHistorial) history.pushState({ v }, '');
@@ -682,49 +688,91 @@ function pintarEgDia() {
 }
 
 // ---------- 2. Fecha y hora ----------
-async function cargarDisponibilidad(fecha) {
+let turnoDisp = 0; // si toca varios días seguidos, solo cuenta la última respuesta
+async function cargarDisponibilidad(fecha, bajar) {
+  const turno = ++turnoDisp;
   $('horas').replaceChildren(el('p', 'vacio', 'Buscando horas…'));
   horaSel = null; pintarFijo();
   const q = new URLSearchParams({ servicio: actual.id, consulta: $('consulta').checked ? '1' : '0' });
   if (fecha) q.set('fecha', fecha);
+  else $('dias').replaceChildren();
   try {
     const d = await api('/api/disponibilidad?' + q);
+    if (turno !== turnoDisp) return;
     fechaSel = d.dia.fecha;
-    pintarDias(d.dias);
-    pintarHoras(d.dia);
+    pintarMes($('dias'), d.dias, fechaSel, (f) => { fechaSel = f; cargarDisponibilidad(f, true); });
+    pintarHoras($('horas'), d.dia, (h) => { horaSel = h; pintarFijo(); });
     pintarEgDia();
-  } catch (e) { $('horas').replaceChildren(); mostrarError(e.message); }
+    if (bajar) verHoras('horasCard');
+  } catch (e) { if (turno === turnoDisp) { $('horas').replaceChildren(); mostrarError(e.message); } }
 }
 
-function pintarDias(dias) {
-  const cont = $('dias');
-  cont.replaceChildren(...dias.map((d) => {
-    const n = Number(d.fecha.slice(8));
-    const b = el('button', 'dia' + (d.estado === 'abierto' ? '' : ' cerrado') + (d.fecha === fechaSel ? ' sel' : ''));
-    b.type = 'button';
-    b.append(document.createTextNode(DIA[d.dia]), el('b', null, n));
-    b.setAttribute('aria-label', `${fechaLarga(d.fecha)}${d.estado === 'abierto' ? '' : ', sin horas'}`);
-    b.onclick = () => cargarDisponibilidad(d.fecha);
+// En el celular las horas quedan debajo del calendario: al tocar un día se baja hasta ellas.
+function verHoras(id) {
+  if (!matchMedia('(min-width:820px)').matches) $(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Calendario del mes. Solo se pueden tocar los días con horas libres; las flechas cambian de mes sin perder el día elegido.
+function pintarMes(cont, dias, sel, alElegir, mesVer) {
+  const porFecha = new Map(dias.map((d) => [d.fecha, d]));
+  const primero = dias[0].fecha.slice(0, 7), ultimo = dias[dias.length - 1].fecha.slice(0, 7);
+  let ym = mesVer || sel.slice(0, 7);
+  if (ym < primero) ym = primero;
+  if (ym > ultimo) ym = ultimo;
+  const [a, m] = ym.split('-').map(Number);
+  const mover = (n) => new Date(Date.UTC(a, m - 1 + n, 1)).toISOString().slice(0, 7);
+
+  const barra = el('div', 'mesbar');
+  const flecha = (txt, nombre, n, tope) => {
+    const b = el('button', 'flecha', txt); b.type = 'button'; b.setAttribute('aria-label', nombre); b.disabled = tope;
+    b.onclick = () => {
+      pintarMes(cont, dias, sel, alElegir, mover(n));
+      const fs = cont.querySelectorAll('.flecha'), misma = fs[n < 0 ? 0 : 1];
+      (misma.disabled ? fs[n < 0 ? 1 : 0] : misma).focus({ preventScroll: true });
+    };
     return b;
-  }));
-  $('mes').textContent = cap(MES[Number(fechaSel.slice(5, 7)) - 1]);
-  const sel = cont.querySelector('.sel');
-  if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+  };
+  const titulo = el('b', null, `${cap(MES[m - 1])} ${a}`); titulo.setAttribute('aria-live', 'polite');
+  barra.append(flecha('‹', 'Mes anterior', -1, ym === primero), titulo, flecha('›', 'Mes siguiente', 1, ym === ultimo));
+
+  const semana = el('div', 'g7 semana');
+  semana.append(...['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((x) => el('span', null, x)));
+  const grid = el('div', 'g7');
+  const vacios = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;
+  for (let i = 0; i < vacios; i++) grid.append(el('span'));
+  const total = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  let hay = false;
+  for (let n = 1; n <= total; n++) {
+    const f = `${ym}-${String(n).padStart(2, '0')}`;
+    const d = porFecha.get(f);
+    if (!d || d.estado !== 'abierto') { grid.append(el('span', 'dia', n)); continue; }
+    hay = true;
+    const b = el('button', 'dia' + (f === sel ? ' sel' : ''), n); b.type = 'button';
+    b.setAttribute('aria-label', fechaLarga(f)); b.setAttribute('aria-pressed', f === sel);
+    b.onclick = () => { pintarMes(cont, dias, f, alElegir, ym); alElegir(f); };
+    grid.append(b);
+  }
+  const pie = el('p', 'leyenda');
+  if (hay) pie.append(el('i'), 'Días con horas libres'); else pie.textContent = 'No hay horas libres este mes.';
+  cont.replaceChildren(barra, semana, grid, pie);
 }
 
-function pintarHoras(dia) {
-  const cont = $('horas');
-  if (dia.estado !== 'abierto') { cont.replaceChildren(el('p', 'vacio', dia.motivo || 'Sin horas este día.')); return; }
-  const partes = [];
+// Horas libres del día elegido (las ocupadas no se muestran).
+function pintarHoras(cont, dia, alElegir) {
+  const partes = [el('p', 'diatit', cap(fechaLarga(dia.fecha)))];
+  if (dia.estado !== 'abierto') { const p = el('p', 'vacio', dia.motivo || 'Sin horas este día.'); p.style.marginTop = '10px'; cont.replaceChildren(...partes, p); return; }
   for (const bl of dia.bloques) {
+    const libres = bl.horas.filter((h) => h.libre);
+    if (!libres.length) continue;
     partes.push(el('p', 'bloque', bl.nombre));
     const grid = el('div', 'horas');
-    for (const h of bl.horas) {
-      const b = el('button', 'hora', hora12(h.hora, true));
-      b.type = 'button';
-      b.setAttribute('aria-label', hora12(h.hora) + (h.libre ? '' : ', ocupada'));
-      if (!h.libre) b.disabled = true;
-      else b.onclick = () => { cont.querySelectorAll('.hora.sel').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); horaSel = h.hora; pintarFijo(); };
+    for (const h of libres) {
+      const b = el('button', 'hora', hora12(h.hora, true)); b.type = 'button';
+      b.setAttribute('aria-label', hora12(h.hora)); b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => {
+        cont.querySelectorAll('.hora.sel').forEach((x) => { x.classList.remove('sel'); x.setAttribute('aria-pressed', 'false'); });
+        b.classList.add('sel'); b.setAttribute('aria-pressed', 'true'); alElegir(h.hora);
+      };
       grid.append(b);
     }
     partes.push(grid);
@@ -1024,7 +1072,9 @@ function abrirReprog() {
   mostrar('reprog');
   cargarReprog();
 }
-async function cargarReprog(fecha) {
+let turnoRep = 0;
+async function cargarReprog(fecha, bajar) {
+  const turno = ++turnoRep;
   const c = citaPago;
   $('rHoras').replaceChildren(el('p', 'vacio', 'Buscando horas…'));
   rHora = null; pintarRBtn();
@@ -1032,36 +1082,10 @@ async function cargarReprog(fecha) {
   if (fecha) q.set('fecha', fecha);
   try {
     const d = await api('/api/disponibilidad?' + q);
+    if (turno !== turnoRep) return;
     rFecha = d.dia.fecha;
-    $('rDias').replaceChildren(...d.dias.map((x) => {
-      const b = el('button', 'dia' + (x.estado === 'abierto' ? '' : ' cerrado') + (x.fecha === rFecha ? ' sel' : ''));
-      b.type = 'button';
-      b.append(document.createTextNode(DIA[x.dia]), el('b', null, Number(x.fecha.slice(8))));
-      b.setAttribute('aria-label', `${fechaLarga(x.fecha)}${x.estado === 'abierto' ? '' : ', sin horas'}`);
-      b.onclick = () => cargarReprog(x.fecha);
-      return b;
-    }));
-    $('rMes').textContent = cap(MES[Number(rFecha.slice(5, 7)) - 1]);
-    const sel = $('rDias').querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
-    // Horas (la hora actual de su cita sale ocupada: es la suya)
-    const dia = d.dia;
-    if (dia.estado !== 'abierto') $('rHoras').replaceChildren(el('p', 'vacio', dia.motivo || 'Sin horas este día.'));
-    else {
-      const partes = [];
-      for (const bl of dia.bloques) {
-        partes.push(el('p', 'bloque', bl.nombre));
-        const grid = el('div', 'horas');
-        for (const h of bl.horas) {
-          const b = el('button', 'hora', hora12(h.hora, true)); b.type = 'button';
-          b.setAttribute('aria-label', hora12(h.hora) + (h.libre ? '' : ', ocupada'));
-          if (!h.libre) b.disabled = true;
-          else b.onclick = () => { $('rHoras').querySelectorAll('.hora.sel').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); rHora = h.hora; pintarRBtn(); };
-          grid.append(b);
-        }
-        partes.push(grid);
-      }
-      $('rHoras').replaceChildren(...partes);
-    }
+    pintarMes($('rDias'), d.dias, rFecha, (f) => { rFecha = f; cargarReprog(f, true); });
+    pintarHoras($('rHoras'), d.dia, (h) => { rHora = h; pintarRBtn(); }); // la hora actual de su cita está ocupada: no sale
     // Semanas de embarazo el nuevo día
     $('rEg').replaceChildren();
     const s = servicios.find((x) => x.id === c.servicioId);
@@ -1075,7 +1099,8 @@ async function cargarReprog(fecha) {
       else if (rg.some(([a, b]) => sem >= a && sem <= b)) $('rEg').append(nota('ok', `${cuando}: tendrás ${pre}${semTxt(dias)}.`, '✓ Buen momento para este servicio.'));
       else $('rEg').append(nota('warn', `${cuando}: tendrás ${pre}${semTxt(dias)}.`, `Lo ideal es entre la semana ${rg.map(([a, b]) => `${a} y la ${b}`).join(', o entre la ')}.`));
     }
-  } catch (e) { $('rHoras').replaceChildren(); mostrarError(e.message); }
+    if (bajar) verHoras('rHorasCard');
+  } catch (e) { if (turno === turnoRep) { $('rHoras').replaceChildren(); mostrarError(e.message); } }
 }
 function pintarRBtn() {
   const b = $('rBtn');
