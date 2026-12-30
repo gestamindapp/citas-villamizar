@@ -102,6 +102,9 @@ function leerPayload(p) {
 }
 const boton = (a, id, titulo) => ({ id: `${a}.${id}.${firma(id, 'wa-' + a)}`, titulo });
 
+// Abre el chat del consultorio con la consulta ya empezada (con el código, si se sabe de qué cita habla).
+const enlaceConsultorio = (num, codigo) => `https://wa.me/51${num}?text=${encodeURIComponent(`Hola, tengo una consulta sobre mi cita${codigo ? ' ' + codigo : ''}: `)}`;
+
 async function responderBoton(db, de, { a, id }, req) {
   if (id === 'prueba') return responderPrueba(db, de, a);
   const ref = db.doc(`citas/${id}`);
@@ -115,7 +118,7 @@ async function responderBoton(db, de, { a, id }, req) {
     fecha: cuandoTexto(c.inicio.toMillis()), codigo: c.codigo, whatsapp,
   };
   const texto = (k, extra) => watextos.respuesta(db, k, { ...valores, ...extra });
-  if (c.estado === 'cancelada' && c.motivoCancelacion === 'sin-confirmar') return wa.enviarEnlace(de, await texto('liberadaTarde'), 'Escribir al consultorio', `https://wa.me/51${consultorio.whatsapp}`);
+  if (c.estado === 'cancelada' && c.motivoCancelacion === 'sin-confirmar') return wa.enviarEnlace(de, await texto('liberadaTarde'), 'Escribir al consultorio', enlaceConsultorio(consultorio.whatsapp, c.codigo));
   if (c.estado === 'cancelada') return wa.enviarTexto(de, `Tu cita del ${valores.fecha} ya está cancelada.${c.abonoAFavor ? ` Tienes S/ ${c.abonoAFavor} a favor para tu próxima cita.` : ''}`);
   if (c.estado !== 'confirmada' || c.inicio.toMillis() <= Date.now()) return wa.enviarTexto(de, `Esta cita ya no se puede cambiar por aquí. Escríbenos al ${whatsapp}.`);
 
@@ -130,7 +133,7 @@ async function responderBoton(db, de, { a, id }, req) {
 
   if (a === 'reprogramar') {
     const { pagado } = regla(c);
-    if (!puedeReprogramar(c, consultorio).ok) return wa.enviarEnlace(de, await texto('reprogramarNo', { horas: Number(consultorio.reprogramarHastaHoras) || 12 }), 'Escribir al consultorio', `https://wa.me/51${consultorio.whatsapp}`);
+    if (!puedeReprogramar(c, consultorio).ok) return wa.enviarEnlace(de, await texto('reprogramarNo', { horas: Number(consultorio.reprogramarHastaHoras) || 12 }), 'Escribir al consultorio', enlaceConsultorio(consultorio.whatsapp, c.codigo));
     return wa.enviarEnlace(de, await texto('reprogramar', { abono: pagado }), 'Elegir nueva hora', `${wa.base()}/?c=${c.tokenGestion}&r=1`);
   }
 
@@ -168,17 +171,19 @@ async function responderPrueba(db, de, a) {
 }
 
 // Si la paciente escribe algo: con la bandeja apagada se le indica el WhatsApp del consultorio; con la bandeja activa,
-// el texto de Panel › WhatsApp › Bandeja. Una vez cada 12 h por número.
+// el texto de Panel › WhatsApp › Bandeja. Por número: una vez cada hora con la bandeja apagada
+// (si insiste, vuelve a ver a dónde escribir) y una vez cada 12 h con la bandeja activa (para no interrumpir la conversación).
 async function respuestaAutomatica(db, de) {
   const ref = db.doc(`waContactos/${de}`);
   const s = await ref.get();
-  if (s.exists && s.data().autoRespuestaEn && s.data().autoRespuestaEn.toMillis() > Date.now() - 12 * H) return;
+  const espera = ((await bandeja.leerConfig(db)).activa ? 12 : 1) * H;
+  if (s.exists && s.data().autoRespuestaEn && s.data().autoRespuestaEn.toMillis() > Date.now() - espera) return;
   // Con la bandeja activa: "te respondemos pronto" (o el horario de atención si escribe fuera de horario).
   if (await bandeja.respuestaAutomatica(db, de)) return ref.set({ autoRespuestaEn: admin.firestore.Timestamp.now() }, { merge: true });
   const consultorio = await leerConsultorio(db);
   const num = String(consultorio.whatsapp || '');
   const texto = await watextos.respuesta(db, 'automatica', { whatsapp: num.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') });
-  const r = await wa.enviarEnlace(de, texto, 'Escribir al consultorio', `https://wa.me/51${num}`);
+  const r = await wa.enviarEnlace(de, texto, 'Escribir al consultorio', enlaceConsultorio(num));
   await bandeja.anotarSaliente(db, bandeja.chatId(de), { tipo: 'automatica', texto, waId: r && r.messages && r.messages[0] && r.messages[0].id, por: 'auto' }).catch(() => {});
   // Solo se anota si salió bien: si falló, la próxima vez se vuelve a intentar.
   await ref.set({ autoRespuestaEn: admin.firestore.Timestamp.now() }, { merge: true });
